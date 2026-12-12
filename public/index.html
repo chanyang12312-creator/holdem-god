@@ -2378,8 +2378,7 @@ function endPanel() {
 // online.js·records.js 가 쓰던 db 모양(doc(p).get/set/update/delete/onSnapshot)을 그대로 맞춰 줌
 const FB = (() => {
   const CFG = { ...require('./fbconfig.json') };
-  const host = location.hostname;
-  if (/\.(web\.app|firebaseapp\.com)$/.test(host)) CFG.authDomain = host; // 같은 주소에서 로그인(휴대폰에서 더 잘 됨)
+  // 로그인 처리 주소는 기본값(holdem-god.firebaseapp.com) 그대로: 구글에 등록된 주소라야 로그인 허용됨
   const V = '10.12.2', BASE = 'https://www.gstatic.com/firebasejs/' + V + '/';
   let A = null, F = null, auth = null, fs = null, user = null, loading = null, lastTap = 0;
   const subs = [];
