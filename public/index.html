@@ -112,6 +112,9 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 @media (max-height:700px){.sheet{padding:8px 14px 10px;gap:6px}.card.big{width:48px;height:67px;font-size:20px}.eq{padding:4px 10px;font-size:12px}.btn{min-height:44px}.table{margin:6px 14px}.me .info .stk{font-size:22px}}
 .mseat .bubble{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cpile{display:inline-flex;gap:1px;vertical-align:middle;margin-right:4px;align-items:flex-end}.cp{position:relative;display:inline-block}.cp>span{position:absolute;left:0;line-height:0}
 .tg2{display:flex;gap:18px}.tg2 .tg{flex:1}
+.qres{border-radius:14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);font-size:15px}.qres.ok>b:first-child{color:#1f8a5b}.qres.no>b:first-child{color:var(--coral)}
+.qtbl{margin-top:6px}.qrow{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px solid var(--line);font-size:14px}.qrow.best b{color:#1f8a5b}.qrow.mine span{font-weight:700}
+.qhint{font-size:12px;opacity:.75;margin-top:6px;line-height:1.45}.qscore{text-align:center;font-size:18px}.qscore b{font-size:40px;color:var(--coral)}
 </style>
 <div class="app" id="app"></div>
 <script>
@@ -2046,6 +2049,7 @@ function render() {
   if (S.screen === 'start' || S.screen === 'records') SND.diff(null);
   if (S.screen === 'start') return renderStart();
   if (S.screen === 'online') { $app.innerHTML = OL.html(); OL.bind($app); return; }
+  if (S.screen === 'quiz' && !QZ.playing()) return QZ.menu();
   if (S.screen === 'records' || (S.recView && (S.screen === 'review' || S.screen === 'analysis'))) {
     $app.innerHTML = renderRecords();
     if (S.screen === 'review') $app.insertAdjacentHTML('beforeend', reviewPanel());
@@ -2068,20 +2072,20 @@ function render() {
       <div class="mnm">${nameOf(i)}${h.button === i ? ' <span class="dmini">D</span>' : ''}</div>
       <div class="mstk">${out ? '탈락' : n(sv.stack)}</div>
       <div class="mcards">${cards}</div>
-      <div class="bubble">${S.thinking === i ? '생각 중…' : esc(S.last[i] || (fold ? '폴드' : ''))}${p && p.bet && !h.over ? `${S.last[i] ? ' · ' : ''}${chipPile(p.bet, 6)}${n(p.bet)}` : ''}</div></div>`;
+      <div class="bubble">${S.thinking === i ? '생각 중…' : p && p.bet && !h.over ? esc((S.last[i] || '').replace(/\s*[\d,]+$/, '')) + ' ' + chipPile(p.bet, 6) + n(p.bet) : esc(S.last[i] || (fold ? '폴드' : ''))}</div></div>`;
   }).join('');
   const fresh = !S.drawn || S.drawn.hand !== h.no, seenB = fresh ? 0 : S.drawn.board;
   S.drawn = { hand: h.no, board: h.board.length };
   const myName = h.board.length >= 3 ? E.categoryName(E.evaluate([...h.players[ME].cards, ...h.board])) : '';
   let html = `
-  <div class="top"><div><b>홀덤의 신</b><small>${multi ? S.np + '인 · ' + LV[S.level][0] + ' AI ' + (S.np - 1) + '명' : 'vs ' + LV[S.level][0] + ' AI'} · ${st.handNo}번째 핸드</small></div>
+  ${S.screen === 'quiz' ? QZ.top() : `<div class="top"><div><b>홀덤의 신</b><small>${multi ? S.np + '인 · ' + LV[S.level][0] + ' AI ' + (S.np - 1) + '명' : 'vs ' + LV[S.level][0] + ' AI'} · ${st.handNo}번째 핸드</small></div>
     <div style="text-align:center"><small>${lvNo + 1}단계 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
     <div style="text-align:right"><small>다음 단계까지</small><b>${left}핸드</b></div></div>
-  <div class="prog"><i style="width:${(inLv / S.per) * 100}%"></i></div>
+  <div class="prog"><i style="width:${(inLv / S.per) * 100}%"></i></div>`}
   <div class="table ${multi ? 'multi' : ''}">
     <div class="felt"></div><div class="logo">홀덤의 신</div>
     ${multi ? multiSeats() : `<div class="seat opp ${h.toAct === BOT && !h.over ? 'turn' : ''}"><div class="ava">AI</div>
-      <div><div class="nm">${LV[S.level][0]} AI</div><div class="stk">${n(st.seats[BOT].stack)}</div>
+      <div><div class="nm">${S.screen === 'quiz' ? '' : LV[S.level][0] + ' '}AI</div><div class="stk">${n(st.seats[BOT].stack)}</div>
       <div class="bubble">${S.thinking === BOT ? '생각 중…' : esc(S.last[BOT] || (h.players[BOT].folded ? '폴드' : ''))}</div></div></div>
     <div class="hole">${showOpp ? h.players[BOT].cards.map((c) => card(c, winSeats.includes(BOT) ? 'win' : '')).join('') : h.players[BOT].folded ? '' : back(fresh ? 'new' : '') + back(fresh ? 'new' : '')}</div>
     <div class="dbtn" style="${h.button === BOT ? 'top:10px;right:22%' : 'bottom:6px;right:22%'}">D</div>`}
@@ -2093,7 +2097,7 @@ function render() {
     <div class="me"><div class="cards">${h.players[ME].cards.map((c) => card(c, 'big' + (fresh ? ' new' : '') + (winSeats.includes(ME) && h.result.showdown ? ' win' : ''))).join('')}</div>
       <div class="info"><span class="nm">나 · 남은 칩${multi && h.button === ME ? ' · 버튼(D)' : ''}${multi && h.players[ME].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[ME].bet) : ''}</span><span class="stk">${n(st.seats[ME].stack)}</span><span style="font-size:14px"><button class="rkb" data-a="rank">현재 족보: <b>${CATS[myCat(h.players[ME].cards, h.board)][0]}</b> ⓘ</button>${S.last[ME] ? ' · 내 행동: ' + esc(S.last[ME]) : ''}</span>${S.showRank ? `<span class="rank">시작 패 상위 ${handTop(h.players[ME].cards)}%${S.np === 6 ? ' (6인 기준)' : ' (1:1 기준)'}</span>` : ''}</div>${S.raise && L && multi ? raiseBar(L, true) : ''}</div>
     ${S.showEq && S.eq ? `<div class="eq">내 승률 <b>${Math.round(S.eq.e * 100)}%</b>${S.eq.need ? ` · 콜에 필요한 확률 <b>${Math.round(S.eq.need * 100)}%</b>` : ''}</div>` : ''}
-    ${controls(L, h)}
+    ${S.screen === 'quiz' ? QZ.controls(L) : controls(L, h)}
   </div>`;
   $app.innerHTML = html;
   bind();
@@ -2103,6 +2107,7 @@ function render() {
   if (S.screen === 'review') $app.insertAdjacentHTML('beforeend', reviewPanel());
   if (S.screen === 'analysis') $app.insertAdjacentHTML('beforeend', analysisPanel());
   bind();
+  if (S.screen === 'quiz') QZ.bindQ();
 }
 // 레이즈: 테이블 오른쪽 반투명 세로 막대(100단위, 맨 위 = 올인)
 const raiseMin = (L) => Math.min(L.maxRaiseTo, Math.ceil(L.minRaiseTo / 100) * 100);
@@ -2157,6 +2162,7 @@ function bind() {
     else if (a === 'again') newGame();
     else if (a === 'home') { if (S.recBak) { Object.assign(S, S.recBak); S.recBak = null; } S.recView = false; S.screen = 'start'; render(); }
     else if (a === 'start') newGame();
+    else if (a === 'quiz') QZ.open();
     else if (a === 'online') { S.screen = 'online'; render(); }
     else if (a === 'records') { S.screen = 'records'; REC.R.list = null; render(); REC.load().then(() => { if (S.screen === 'records') render(); }); }
   }));
@@ -2201,7 +2207,8 @@ function renderStart() {
     <div class="tg2"><label class="tg">효과음 <input type="checkbox" id="sdt" ${S.sound !== false ? 'checked' : ''}></label><label class="tg">배경음악 <input type="checkbox" id="mst" ${S.music !== false ? 'checked' : ''}></label></div>
     <div class="note">블라인드 100/200부터 · 시간 제한 없음 · AI는 내 패를 못 봐요</div>
     <button class="btn raise" data-a="start">시작</button>
-    <div class="row"><button class="btn call" data-a="online">온라인 (2명 + AI 4명)</button><button class="btn call" data-a="records" style="flex:0 0 34%">지난 기록</button></div>
+    <div class="row"><button class="btn call" data-a="online">온라인 (2명 + AI 4명)</button></div>
+    <div class="row"><button class="btn call" data-a="quiz">문제 풀기</button><button class="btn call" data-a="records">지난 기록</button></div>
   </div>`;
   bind();
 }
@@ -2431,6 +2438,132 @@ const FB = (() => {
     onUser: (f) => subs.push(f),
     signOut: async () => { await load(); await A.signOut(auth); },
   };
+})();
+
+// ── 문제 풀기: 쉽게·보통·어렵게 중 고르고 10문제 한 세트 ──
+// 문제 파일: quiz/easy.json, quiz/mid.json, quiz/hard.json (AI끼리 친 판에서 뽑고, 두 번 계산해서 정답이 같은 것만)
+const QZ = (() => {
+  const DIFF = { easy: '쉽게', mid: '보통', hard: '어렵게' }, SET = 10;
+  const Q = { phase: 'menu', diff: 'mid', list: null, i: 0, pick: null, score: 0, err: '', bak: null, hist: null };
+  const cache = {};
+  const KEY = 'hg-quiz';
+  const loadLocal = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
+  const saveLocal = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
+  let idx = null;
+  async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error('문제 파일을 못 불러왔어요 (' + r.status + ')'); return r.json(); }
+  async function getSet(diff) {
+    if (!idx) idx = await getJSON('quiz/index.json?t=' + Date.now());
+    const nC = idx[diff] || 0; if (!nC) throw new Error('이 난이도 문제가 아직 없어요');
+    const loc = loadLocal(), seen = new Set(loc.seen || []);
+    const order = Array.from({ length: nC }, (_, c) => c).sort(() => Math.random() - 0.5);
+    let pool = [];
+    for (const c of order) { // 안 푼 문제가 10개 모일 때까지 묶음을 하나씩 받음
+      const key = diff + '-' + c;
+      if (!cache[key]) cache[key] = await getJSON('quiz/' + key + '.json?v=' + idx.v);
+      pool.push(...cache[key].filter((q) => !seen.has(q.id)));
+      if (pool.length >= SET * 2) break;
+    }
+    if (pool.length < SET) { pool = cache[diff + '-' + order[0]].slice(); loc.seen = []; } // 다 풀었으면 처음부터
+    for (let k = pool.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [pool[k], pool[j]] = [pool[j], pool[k]]; }
+    const pick = pool.slice(0, SET);
+    loc.seen = [...(loc.seen || []), ...pick.map((q) => q.id)].slice(-3000);
+    saveLocal(loc);
+    return pick;
+  }
+  // 게임 화면을 그대로 빌려 씀: 들어갈 때 게임 상태를 보관했다가 나올 때 돌려놓음
+  function enterProblem() {
+    const q = Q.list[Q.i];
+    S.st = JSON.parse(JSON.stringify(q.st)); S.np = q.np; S.last = { ...q.last }; S.raise = null; S.eq = null; S.thinking = false; S.drawn = null;
+  }
+  async function start(diff) {
+    Q.diff = diff; Q.err = ''; Q.phase = 'loading'; render();
+    try { Q.list = await getSet(diff); } catch (e) { Q.err = e.message || String(e); Q.phase = 'menu'; return render(); }
+    if (!Q.bak) Q.bak = { st: S.st, np: S.np, last: S.last, drawn: S.drawn };
+    Q.i = 0; Q.score = 0; Q.pick = null; Q.picks = []; Q.phase = 'play'; enterProblem(); render();
+  }
+  function leave() {
+    if (Q.bak) { Object.assign(S, Q.bak); S.drawn = Q.bak.drawn; Q.bak = null; }
+    Q.phase = 'menu'; Q.list = null; S.screen = 'start'; render();
+  }
+  function answer(k) {
+    if (Q.pick) return;
+    const q = Q.list[Q.i];
+    Q.pick = k; Q.picks.push(k); if (k === q.best) Q.score++;
+    render();
+  }
+  function next() {
+    Q.pick = null; Q.i++;
+    if (Q.i >= Q.list.length) { Q.phase = 'done'; record(); return render(); }
+    enterProblem(); render();
+  }
+  // 점수 기록: 이 휴대폰에 남기고, 구글 로그인이 되어 있으면 계정에도 남김(로그인 창은 띄우지 않음)
+  async function record() {
+    const loc = loadLocal();
+    loc.hist = [{ t: Date.now(), diff: Q.diff, score: Q.score, of: Q.list.length }, ...(loc.hist || [])].slice(0, 50);
+    saveLocal(loc); Q.hist = loc.hist;
+    try {
+      if (typeof FB !== 'undefined' && FB.uid()) {
+        const ref = FB.db.doc('data/users/' + FB.uid() + '/quiz'), sn = await ref.get();
+        const old = sn.exists ? sn.data().hist || [] : [];
+        const all = [...loc.hist, ...old].filter((x, i, a) => a.findIndex((y) => y.t === x.t) === i).sort((a, b) => b.t - a.t).slice(0, 50);
+        await ref.set({ hist: all });
+      }
+    } catch (e) {}
+  }
+  const actName = (o, L) => (o.k === 'fold' ? '폴드' : o.k === 'call' ? (L && L.canCheck ? '체크' : '콜 ' + n(L ? L.toCall : 0)) : (o.a.to >= (L ? L.maxRaiseTo : 1e12) ? '올인' : (S.st.hand.currentBet === 0 ? '벳 ' : '레이즈 ') + n(o.a.to)));
+  // 게임 화면 위쪽 줄
+  function top() {
+    const h = S.st.hand;
+    return `<div class="top"><div><b>문제 ${Q.i + 1} / ${Q.list.length}</b><small>${DIFF[Q.diff]} · ${S.np === 2 ? '1:1' : S.np + '인'} · ${({ preflop: '프리플랍', flop: '플랍', turn: '턴', river: '리버' })[h.street]}</small></div>
+      <div style="text-align:center"><small>블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
+      <div style="text-align:right"><small>맞힌 문제</small><b>${Q.score}</b></div></div><div class="prog"><i style="width:${(Q.i / Q.list.length) * 100}%"></i></div>`;
+  }
+  // 아래 버튼: 고르기 전에는 선택지, 고른 뒤에는 정답과 선택지별 평균 칩
+  function controls(L) {
+    const q = Q.list[Q.i], h = S.st.hand, opts = q.opts.slice().sort((a, b) => b.ev - a.ev), best = opts[0];
+    if (!Q.pick) {
+      const btn = (k, cls) => { const o = q.opts.find((x) => x.k === k); return o ? `<button class="btn ${cls}" data-qa="${k}">${actName(o, L)}</button>` : `<button class="btn ${cls}" disabled>${k === 'fold' ? '폴드' : k === 'call' ? '콜' : '레이즈'}</button>`; };
+      return `<div class="note">어떻게 할까요? 가장 좋은 선택 하나를 고르세요</div><div class="row">${btn('fold', 'fold')}${btn('call', 'call')}${btn('raise', 'raise')}</div>`;
+    }
+    const ok = Q.pick === q.best;
+    const pot = potOf(h), toCall = L ? L.toCall : 0;
+    const need = toCall > 0 ? Math.round((toCall / (pot + toCall)) * 100) : 0;
+    const rows = opts.map((o) => `<div class="qrow ${o.k === q.best ? 'best' : ''} ${o.k === Q.pick ? 'mine' : ''}"><span>${actName(o, L)}${o.k === q.best ? ' ✓' : ''}${o.k === Q.pick ? ' (내 선택)' : ''}</span><b>${o === best ? '가장 좋음' : '평균 ' + n(best.ev - o.ev) + '칩 손해'}</b></div>`).join('');
+    const hint = [];
+    if (S.np) hint.push('내 시작 패: 상위 ' + handTop(h.players[ME].cards) + '%');
+    if (toCall > 0) hint.push('콜에 필요한 이길 확률 ' + need + '% (콜 ' + n(toCall) + ' / 팟 ' + n(pot) + ')');
+    return `<div class="qres ${ok ? 'ok' : 'no'}"><b>${ok ? '정답!' : '아쉬워요'}</b> 정답은 <b>${actName(best, L)}</b>
+      <div class="qtbl">${rows}</div>
+      <div class="qhint">${hint.join(' · ')}<br>'평균 ~칩 손해'는 같은 상황을 아주 많이 했을 때 가장 좋은 선택보다 평균적으로 잃는 칩이에요.</div></div>
+      <div class="row"><button class="btn fold" data-qa="quit">그만하기</button><button class="btn raise" data-qa="next">${Q.i + 1 >= Q.list.length ? '결과 보기' : '다음 문제'}</button></div>`;
+  }
+  function menu() {
+    const loc = loadLocal(), hist = (Q.hist || loc.hist || []).slice(0, 5);
+    const fmt = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()}`; };
+    const done = Q.phase === 'done';
+    $app.innerHTML = `<div class="hero"><h1>문제 풀기</h1><p>${done ? DIFF[Q.diff] + ' 세트 끝' : '실제 판 상황에서 가장 좋은 선택 고르기 · 10문제'}</p></div><div class="setup">
+      ${Q.err ? `<div class="note" style="color:var(--coral)">${esc(Q.err)}</div>` : ''}
+      ${done ? `<div class="qscore"><b>${Q.score}</b> / ${Q.list.length} 맞힘</div>` : ''}
+      ${Q.phase === 'loading' ? '<div class="note">문제 불러오는 중…</div>' : ''}
+      <h2>난이도</h2>
+      <div class="seg">${Object.entries(DIFF).map(([k, t]) => `<button data-qd="${k}" aria-pressed="${Q.diff === k}">${t}</button>`).join('')}</div>
+      <div class="desc">쉽게: 정답과 다른 선택의 차이가 큼 · 어렵게: 차이가 작아서 헷갈림</div>
+      <button class="btn raise" data-qa="go">${done ? '한 세트 더' : '시작'}</button>
+      ${hist.length ? `<h2>최근 점수</h2>${hist.map((x) => `<div class="qrow"><span>${fmt(x.t)} · ${DIFF[x.diff]}</span><b>${x.score} / ${x.of}</b></div>`).join('')}` : ''}
+      <button class="btn fold" data-qa="quit">처음으로</button></div>`;
+    $app.querySelectorAll('[data-qd]').forEach((b) => (b.onclick = () => { Q.diff = b.dataset.qd; menu(); }));
+    bindQ();
+  }
+  function bindQ() {
+    $app.querySelectorAll('[data-qa]').forEach((b) => (b.onclick = () => {
+      const a = b.dataset.qa;
+      if (a === 'go') start(Q.diff);
+      else if (a === 'quit') leave();
+      else if (a === 'next') next();
+      else answer(a);
+    }));
+  }
+  return { Q, start, menu, top, controls, bindQ, open: () => { Q.phase = 'menu'; Q.err = ''; S.screen = 'quiz'; render(); }, playing: () => S.screen === 'quiz' && (Q.phase === 'play') };
 })();
 
 // ── 소리(클레이 칩 세트 B) · 배경음악(칠아웃 2) · 칩 그림(세라믹 프린트 2) ──
