@@ -2,28 +2,30 @@
 import json, glob, time, collections
 Q = '/home/claude/holdem-god/public/quiz/'
 bot = {}; [bot.update(json.load(open(f'/home/claude/sim/bot_{i}.json'))) for i in (0, 1)]
-allq = []
-for f in sorted(glob.glob(Q + '*-*.json')): allq += json.load(open(f))
+import subprocess
+allq = []  # 거르기 전 전체(c6ad19c)
+for f in subprocess.run(['git', '-C', '/home/claude/holdem-god', 'ls-tree', '--name-only', 'c6ad19c', 'public/quiz/'], capture_output=True, text=True).stdout.split():
+    if 'index' not in f: allq += json.loads(subprocess.run(['git', '-C', '/home/claude/holdem-god', 'show', 'c6ad19c:' + f], capture_output=True, text=True).stdout)
 c = collections.Counter(); keep = collections.defaultdict(list)
 def clear(o, k, sek, bb):
     v = [x for x in o if isinstance(x.get(k), (int, float))]
     if len(v) < 2: return None
     v = sorted(v, key=lambda x: -x[k]); top = v[0]
     return top['k'] if all(top[k] - x[k] >= (2 * x.get(sek, 0) if sek else 0) + 0.1 * bb for x in v[1:]) else False
-for q in allq:
+for q in allq:  # (가) 정답 판정 기준 하나만 확실하면 남김: 프리플랍=표준, 플랍 이후=학습 봇(다시 계산한 값)
     b = bot.get(q['id']); o = q['opts']; bb = q['st']['hand']['bb']
-    if not b or not b['n']: c['후보 아님'] += 1; continue
     for x in o:
-        v = b['ev'].get(x['k'])
-        if v is None: break
-        x['ev'] = round(v); x['seB'] = round(b['se'].get(x['k'], 0))
+        x.pop('ev', None)  # 예전 학습 봇 값은 믿기 어려워서 뺌
+        if b and b['n'] and b['ev'].get(x['k']) is not None: x['ev'] = round(b['ev'][x['k']]); x['seB'] = round(b['se'].get(x['k'], 0))
+    s = clear(o, 'evS', None, bb)
+    if q['street'] == 'preflop' and s is not None:
+        if not s: c['표준 차이 작음'] += 1; continue
+        q['best'] = s; q['basis'] = 'std'
     else:
-        s = clear(o, 'evS', None, bb); r = clear(o, 'evR', 'seR', bb); t = clear(o, 'ev', 'seB', bb)
-        if s is False or r is False or t is False: c['차이 작음'] += 1; continue
-        if r != t or (s is not None and s != t): c['기준끼리 다름'] += 1; continue
-        q['best'] = t; q['basis'] = 'std' if s is not None else 'bot'; q.pop('bestB', None)
-        keep[q['diff']].append(q); c['남음'] += 1; continue
-    c['계산 없음'] += 1
+        t = clear(o, 'ev', 'seB', bb)
+        if not t: c['학습 봇 차이 작음/계산 없음'] += 1; continue
+        q['best'] = t; q['basis'] = 'bot'
+    q.pop('bestB', None); keep[q['diff']].append(q); c['남음'] += 1
 idx = {'v': int(time.time() * 1000)}
 for f in glob.glob(Q + '*-*.json'):
     import os; os.remove(f)
