@@ -113,7 +113,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .mseat .bubble{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cpile{display:inline-flex;gap:1px;vertical-align:middle;margin-right:4px;align-items:flex-end}.cp{position:relative;display:inline-block}.cp>span{position:absolute;left:0;line-height:0}
 .tg2{display:flex;gap:18px}.tg2 .tg{flex:1}
 .qres{border-radius:14px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);font-size:15px}.qres.ok>b:first-child{color:#1f8a5b}.qres.no>b:first-child{color:var(--coral)}
-.qtbl{margin-top:6px}.qrow{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px solid var(--line);font-size:14px}.qrow.best b{color:#1f8a5b}.qrow.mine span{font-weight:700}
+.qtab{margin-top:6px}.qtab button{min-height:32px;font-size:13px;border-radius:10px}.qres small{font-size:11px;opacity:.7}.qtbl{margin-top:6px}.qrow{display:flex;justify-content:space-between;gap:8px;padding:5px 2px;border-bottom:1px solid var(--line);font-size:14px}.qrow.best b{color:#1f8a5b}.qrow.mine span{font-weight:700}
 .qhint{font-size:12px;opacity:.75;margin-top:6px;line-height:1.45}.qscore{text-align:center;font-size:18px}.qscore b{font-size:40px;color:var(--coral)}
 .rkov .panel{position:relative}.rkxw{position:sticky;top:0;height:0;display:flex;justify-content:flex-end;z-index:2}.rkx{width:40px;height:40px;margin-top:-4px;box-shadow:0 2px 8px rgba(0,0,0,.15);border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
 </style>
@@ -2661,13 +2661,25 @@ const QZ = (() => {
     const ok = Q.pick === q.best;
     const pot = potOf(h), toCall = L ? L.toCall : 0;
     const need = toCall > 0 ? Math.round((toCall / (pot + toCall)) * 100) : 0;
-    const rows = opts.map((o) => `<div class="qrow ${o.k === q.best ? 'best' : ''} ${o.k === Q.pick ? 'mine' : ''}"><span>${actName(o, L)}${o.k === q.best ? ' ✓' : ''}${o.k === Q.pick ? ' (내 선택)' : ''}</span><b>${o === best ? '가장 좋음' : '평균 ' + n(best.ev - o.ev) + '칩 손해'}</b></div>`).join('');
+    // 기준 세 가지: 표준(서로 가장 잘 맞서는 균형) · 학습 봇(초고수끼리) · 실전파
+    const B = { std: ['표준', 'evS'], bot: ['학습 봇', 'ev'], real: ['실전파', 'evR'] };
+    const has = (b) => q.opts.some((o) => typeof o[B[b][1]] === 'number');
+    Q.tab = Q.tabPick && has(Q.tabPick) ? Q.tabPick : has('std') ? 'std' : 'bot'; // 고른 기준이 없는 문제면 기본(표준, 없으면 학습 봇)
+    const key = B[Q.tab][1], vals = opts.map((o) => (typeof o[key] === 'number' ? o[key] : null));
+    const bi = vals.reduce((b, v, i) => (v !== null && (b < 0 || v > vals[b]) ? i : b), -1), bv = vals[bi];
+    const order = opts.map((o, i) => i).sort((a, b) => (vals[b] === null ? -1e18 : vals[b]) - (vals[a] === null ? -1e18 : vals[a]));
+    const rows = order.map((i) => { const o = opts[i], v = vals[i];
+      return `<div class="qrow ${i === bi ? 'best' : ''} ${o.k === Q.pick ? 'mine' : ''}"><span>${actName(o, L)}${i === bi ? ' ✓' : ''}${o.k === Q.pick ? ' (내 선택)' : ''}</span><b>${v === null ? '표준에서 안 쓰는 선택' : i === bi ? '가장 좋음' : Q.tab === 'real' && o.seR && bv - v < 2 * o.seR ? '거의 같음(차이 ' + n(bv - v) + '칩)' : '평균 ' + n(bv - v) + '칩 손해'}</b></div>`; }).join('');
+    const tabs = Object.keys(B).filter(has).map((b) => `<button data-qt="${b}" aria-pressed="${Q.tab === b}">${B[b][0]}</button>`).join('');
+    const why = { std: '표준: 모두가 서로 가장 잘 맞선다고 보고 계산(카드 깔리기 전만, 플랍 이후는 단순 계산)', bot: '학습 봇: 초고수 AI끼리 끝까지 쳤을 때 기준', real: '실전파: 사람들이 많이 쓰는 정석대로 치는 상대 기준' }[Q.tab];
     const hint = [];
     if (S.np) hint.push('내 시작 패: 상위 ' + handTop(h.players[ME].cards) + '%');
     if (toCall > 0) hint.push('콜에 필요한 이길 확률 ' + need + '% (콜 ' + n(toCall) + ' / 팟 ' + n(pot) + ')');
-    return `<div class="qres ${ok ? 'ok' : 'no'}"><b>${ok ? '정답!' : '아쉬워요'}</b> 정답은 <b>${actName(best, L)}</b>
+    const gb = q.opts.find((o) => o.k === q.best) || best;
+    return `<div class="qres ${ok ? 'ok' : 'no'}"><b>${ok ? '정답!' : '아쉬워요'}</b> 정답은 <b>${actName(gb, L)}</b> <small>(${q.basis === 'std' ? '표준' : '학습 봇'} 기준)</small>
+      <div class="seg qtab">${tabs}</div>
       <div class="qtbl">${rows}</div>
-      <div class="qhint">${hint.join(' · ')}<br>'평균 ~칩 손해'는 같은 상황을 아주 많이 했을 때 가장 좋은 선택보다 평균적으로 잃는 칩이에요.</div></div>
+      <div class="qhint">${hint.join(' · ')}<br>${why}<br>'평균 ~칩 손해'는 같은 상황을 아주 많이 했을 때 가장 좋은 선택보다 평균적으로 잃는 칩이에요.</div></div>
       <div class="row"><button class="btn fold" data-qa="quit">그만하기</button><button class="btn raise" data-qa="next">${Q.i + 1 >= Q.list.length ? '결과 보기' : '다음 문제'}</button></div>`;
   }
   function menu() {
@@ -2688,6 +2700,7 @@ const QZ = (() => {
     bindQ();
   }
   function bindQ() {
+    $app.querySelectorAll('[data-qt]').forEach((b) => (b.onclick = () => { Q.tabPick = b.dataset.qt; render(); }));
     $app.querySelectorAll('[data-qa]').forEach((b) => (b.onclick = () => {
       const a = b.dataset.qa;
       if (a === 'go') start(Q.diff);
