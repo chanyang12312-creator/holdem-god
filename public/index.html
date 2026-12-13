@@ -3133,6 +3133,7 @@ const OL = (() => {
     updatePause();
     if ((H.room.phase === 'lobby' || H.room.phase === 'end') && H.room.readyG !== !!r.ready) { H.room.readyG = !!r.ready; await ref(roomP()).update({ readyG: H.room.readyG }); maybeStart(); }
     if (H.room.phase === 'play' && r.act && r.act.seq === H.seq && r.act.seq !== H.gSeq) { H.gSeq = r.act.seq; humanAct(GUEST, r.act.a); }
+    if (H.room.phase === 'play' && H.st && r.rebuy && r.rebuy.g === H.st.gid && r.rebuy.n > rbUsed(GUEST)) rebuy(GUEST); // 이번 게임 요청만
     draw();
   }
   function setReady(v) {
@@ -3142,7 +3143,7 @@ const OL = (() => {
   }
   function maybeStart() {
     if (!(H.room.readyH && H.room.readyG && H.room.guest) || H.room.phase === 'play') return;
-    H.st = G.createTournament(Array.from({ length: NP }, (_, i) => ({ id: 'p' + i, name: nm(i) })), { startingStack: O.set.stack });
+    H.st = G.createTournament(Array.from({ length: NP }, (_, i) => ({ id: 'p' + i, name: nm(i) })), { startingStack: O.set.stack }); H.st.gid = Date.now();
     H.mem = Array.from({ length: NP }, () => AI.newMemory());
     H.pause = null; H.gAwaySince = 0; H.pendingAI = false;
     H.room.phase = 'play'; O.phase = 'play'; O.gid = Date.now(); O.hist = []; O.chips = [O.set.stack]; O.recNo = -1; H.room.readyH = H.room.readyG = false; O.myReady = false;
@@ -3151,7 +3152,7 @@ const OL = (() => {
     newHand();
   }
   function newHand() {
-    const st = H.st; H.last = {}; H.encFor = -1;
+    const st = H.st; H.last = {}; H.encFor = -1; applyRebuys();
     G.startHand(st, { level: Math.floor(st.handNo / O.set.per) });
     advance();
   }
@@ -3159,8 +3160,12 @@ const OL = (() => {
     const st = H.st, h = st.hand;
     if (h.over) {
       for (let s = 0; s < NP; s++) if (!isHuman(s) && h.players[s]) AI.learn(H.mem[s], st, s);
+      markBusts();
       recordHand(viewNow());
-      if (st.finished) { H.room.phase = 'end'; O.phase = 'end'; H.deadline = 0; publish(); return; }
+      if (st.finished) {
+        if ([HOST, GUEST].some((s) => st.seats[s].out && rbUsed(s) < RB_MAX)) { H.rbWaitUntil = Date.now() + RB_WAIT; H.nextAt = 0; H.deadline = 0; publish(); return; } // 리바인할지 잠깐 기다림
+        endGame(); return;
+      }
       H.nextAt = Date.now() + (window.__fastAI ? 300 : 5000); H.deadline = 0; publish(); return;
     }
     H.seq++;
@@ -3195,11 +3200,42 @@ const OL = (() => {
     if (a.type === 'fold' && L.canCheck) a = { type: 'check' };
     doAct(s, a);
   }
+  // ── 리바인: 사람이 탈락하면 시작 칩으로 다시 참가(한 게임에 3번까지, 다음 핸드부터) ──
+  const RB_MAX = 3, RB_WAIT = window.__rbWait || 20000;
+  const rbUsed = (s) => ((H.st && H.st.rebuys) || [])[s] || 0;
+  function rebuy(s) {
+    const st = H.st;
+    if (!st || H.room.phase !== 'play' || !isHuman(s) || !st.seats[s].out || rbUsed(s) >= RB_MAX || (st.rbPend || [])[s]) return;
+    st.rebuys = st.rebuys || Array(NP).fill(0); st.rebuys[s]++;
+    st.rbPend = st.rbPend || Array(NP).fill(false); st.rbPend[s] = true;
+    if (st.finished) { // 마지막 두 명에서 탈락한 경우: 끝내지 않고 이어 감
+      st.finished = false; st.seats.forEach((x) => { if (!x.out) x.place = null; });
+      H.rbWaitUntil = 0; H.nextAt = Date.now() + 1500;
+    }
+    if (st.hand.over) applyRebuys();
+    publish();
+  }
+  function applyRebuys() { // 핸드 사이에만 자리 되살림
+    const st = H.st; if (!st.rbPend) return;
+    st.rbPend.forEach((on, s) => { if (!on) return; const x = st.seats[s]; x.out = false; x.place = null; x.stack = O.set.stack; if (st.bustAt) st.bustAt[s] = 0; st.rbPend[s] = false; });
+  }
+  function markBusts() { // 탈락한 핸드 번호 기록(리바인이 있으면 최종 순위를 마지막 탈락 순서로 다시 매김)
+    const st = H.st; st.bustAt = st.bustAt || Array(NP).fill(0);
+    st.seats.forEach((x, s) => { if (x.out && !st.bustAt[s]) st.bustAt[s] = st.handNo; });
+  }
+  function finalPlaces() {
+    const st = H.st; if (!(st.rebuys || []).some((x) => x > 0)) return;
+    const w = st.seats.findIndex((x) => !x.out);
+    const rest = st.seats.map((x, s) => s).filter((s) => s !== w).sort((a, b) => (st.bustAt[b] - st.bustAt[a]) || (st.seats[a].place - st.seats[b].place));
+    st.seats[w].place = 1; rest.forEach((s, i) => { st.seats[s].place = i + 2; });
+  }
+  function endGame() { finalPlaces(); H.room.phase = 'end'; O.phase = 'end'; H.deadline = 0; H.rbWaitUntil = 0; publish(); }
   function tick() {
     const st = H.st; if (!st || H.room.phase !== 'play') return;
+    if (H.rbWaitUntil) { if (Date.now() >= H.rbWaitUntil) endGame(); else draw(); return; }
     updatePause(); if (H.pause) return;
     const h = st.hand;
-    if (h.over) { if (H.nextAt && Date.now() >= H.nextAt) { H.nextAt = 0; newHand(); } return; }
+    if (h.over) { if (st.finished) { endGame(); return; } if (H.nextAt && Date.now() >= H.nextAt) { H.nextAt = 0; newHand(); } return; }
     if (H.deadline && Date.now() > H.deadline && isHuman(h.toAct)) { const s = h.toAct; H.deadline = 0; doAct(s, G.timeoutAction(st)); }
   }
   // ── 나갔다 들어오기: 누가 나가 있으면 게임 전체를 멈추고 최대 5분 기다림 ──
@@ -3240,7 +3276,7 @@ const OL = (() => {
         v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.seq = H.seq; v.nextAt = H.nextAt;
         v.legal = h && !h.over && h.toAct === GUEST ? G.legalActions(st) : null;
         v.places = st.seats.map((x) => x.place || 0); v.log = h ? h.log : [];
-        v.pause = H.pause; v.gone = guestGone();
+        v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid;
       }
       saveLive();
       if (h && H.encFor !== st.handNo) { H.encVal = { hand: st.handNo, e: await enc({ hand: st.handNo, cards: h.players[GUEST] ? h.players[GUEST].cards : null }) }; H.encFor = st.handNo; }
@@ -3353,7 +3389,7 @@ const OL = (() => {
     if (O.isHost) {
       const st = H.st; if (!st) return null;
       const v = G.publicView(st, HOST); v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt;
-      v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone();
+      v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0;
       return v;
     }
     const v = Gs.view; if (!v) return null;
@@ -3417,9 +3453,12 @@ const OL = (() => {
       const r = h.result, ws = [...new Set(r.pots.flatMap((p) => p.winners))];
       msg = (r.showdown ? r.hands.map((x) => `${who(x.seat)} ${x.name}`).join(' · ') + ' → ' : '') + ws.map(who).join(', ') + ' 승';
     }
+    const rbLeft = 3 - ((v.rb || [])[M] || 0), rbP = (v.rbPend || [])[M];
+    const rbRow = !v.seats[M].out ? '' : rbP ? '<div class="note">리바인했어요 · 다음 핸드부터 다시 참가해요</div>'
+      : rbLeft > 0 ? `<div class="row"><button class="btn raise" data-oa="rebuy">리바인 (${n(O.set.stack)}칩 · ${rbLeft}번 남음)</button></div>${v.rbWait ? `<div class="note">${Math.max(0, Math.ceil((v.rbWait - Date.now()) / 1000))}초 안에 안 하면 게임이 끝나요</div>` : ''}` : '';
     const ctl = (() => {
-      if (h.over) return `<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div><div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : ''}</div>`;
-      if (v.seats[M].out) return `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`;
+      if (h.over) return `<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
+      if (v.seats[M].out) return rbRow || `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`;
       if (!L) return `<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
       if (O.raise) return `<div class="row"><button class="btn fold" data-oa="rcancel">취소</button><button class="btn raise" data-oa="rconfirm" id="ocf">${rLabel(L, h)}</button></div>`;
       return `<div class="row"><button class="btn fold" data-oa="fold" ${L.canCheck ? 'disabled' : ''}>폴드</button>
@@ -3511,6 +3550,7 @@ const OL = (() => {
       else if (a === 'rcancel') { O.raise = null; draw(); }
       else if (a === 'rank') { O.rankOpen = true; rkOpened(); draw(); const r = document.querySelector('.rkrow.on'); if (r) r.scrollIntoView({ block: 'center' }); }
       else if (a === 'rconfirm') act({ type: 'raise', to: O.raise.to });
+      else if (a === 'rebuy') { if (O.isHost) rebuy(HOST); else { const u = ((Gs.view && Gs.view.rb) || [])[GUEST] || 0; ref(reqP()).update({ rebuy: { g: Gs.view && Gs.view.gid, n: u + 1 } }); O.rbSent = true; } draw(); }
     }));
     const vt = root.querySelector('#ovt');
     if (vt && L) {
