@@ -2514,21 +2514,31 @@ function raiseBar(L, inRow) {
   const f = raiseFrac(L) * 100;
   return `<div class="vs${inRow ? ' inrow' : ''}"><span data-to="${L.maxRaiseTo}">올인</span><div class="vt" id="vt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${S.raise.to === L.maxRaiseTo ? '올인' : n(S.raise.to)}</em></b></div><span data-to="${raiseMin(L)}">최소</span></div>`;
 }
+// 칩 막대: 손가락을 일정 거리(STEP_PX) 움직일 때마다 100씩, 바뀔 때마다 짧은 진동(툭툭)
+const STEP_PX = 9;
+function stepDrag(vt, range, cur, apply, onDown, onUp) {
+  let y0 = 0, v0 = 0, last = 0;
+  vt.onpointerdown = (e) => { vt.setPointerCapture(e.pointerId); y0 = e.clientY; v0 = last = cur(); if (onDown) onDown(); e.preventDefault(); };
+  vt.onpointermove = (e) => {
+    if (!vt.hasPointerCapture(e.pointerId)) return;
+    const [mn, mx] = range(), k = Math.round((y0 - e.clientY) / STEP_PX);
+    let v = k === 0 ? v0 : Math.round((v0 + k * 100) / 100) * 100;
+    if (v < mn) v = mn; if (v > mx) v = mx;
+    if (v !== last) { last = v; apply(v); try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {} }
+  };
+  vt.onpointerup = vt.onpointercancel = () => { if (onUp) onUp(); };
+}
 function bindRaiseBar() {
   const vt = document.getElementById('vt'); if (!vt) return;
-  const set = (y) => {
-    const L = G.legalActions(S.st), r = vt.getBoundingClientRect(), mn = raiseMin(L), mx = L.maxRaiseTo;
-    const f = Math.max(0, Math.min(1, (r.bottom - y) / r.height));
-    let v = Math.round((mn + f * (mx - mn)) / 100) * 100;
-    if (f > 0.995 || v >= mx) v = mx; if (v < mn) v = mn;
+  const set = (v) => {
+    const L = G.legalActions(S.st), mx = L.maxRaiseTo;
     S.raise.to = v;
     const p = raiseFrac(L) * 100;
     vt.querySelector('i').style.height = p + '%'; vt.querySelector('b').style.bottom = p + '%';
     vt.querySelector('em').textContent = v === mx ? '올인' : n(v);
     const cf = document.getElementById('cf'); if (cf) cf.textContent = raiseLabel(L, S.st.hand);
   };
-  vt.onpointerdown = (e) => { vt.setPointerCapture(e.pointerId); set(e.clientY); e.preventDefault(); };
-  vt.onpointermove = (e) => { if (vt.hasPointerCapture(e.pointerId)) set(e.clientY); };
+  stepDrag(vt, () => { const L = G.legalActions(S.st); return [raiseMin(L), L.maxRaiseTo]; }, () => S.raise.to, set);
 }
 function controls(L, h) {
   if (h.over) {
@@ -3729,16 +3739,13 @@ const OL = (() => {
     }));
     const vt = root.querySelector('#ovt');
     if (vt && L) {
-      const set = (y) => {
-        const r = vt.getBoundingClientRect(), mn = rMin(L), mx = L.maxRaiseTo, f = Math.max(0, Math.min(1, (r.bottom - y) / r.height));
-        let x = Math.round((mn + f * (mx - mn)) / 100) * 100; if (f > 0.995 || x >= mx) x = mx; if (x < mn) x = mn;
+      const set = (x) => {
+        const mx = L.maxRaiseTo;
         O.raise.to = x; const p = rFrac(L) * 100;
         vt.querySelector('i').style.height = p + '%'; vt.querySelector('b').style.bottom = p + '%'; vt.querySelector('em').textContent = x === mx ? '올인' : n(x);
         const cf = document.getElementById('ocf'); if (cf) cf.textContent = rLabel(L, v.hand);
       };
-      vt.onpointerdown = (e) => { vt.setPointerCapture(e.pointerId); O.dragging = true; set(e.clientY); e.preventDefault(); };
-      vt.onpointermove = (e) => { if (vt.hasPointerCapture(e.pointerId)) set(e.clientY); };
-      vt.onpointerup = vt.onpointercancel = () => { O.dragging = false; };
+      stepDrag(vt, () => [rMin(L), L.maxRaiseTo], () => O.raise.to, set, () => { O.dragging = true; }, () => { O.dragging = false; });
     }
   }
   // 방장이 다른 앱으로 나가면(폰이 계산을 멈춤) 친구에게 알림
