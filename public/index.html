@@ -131,6 +131,8 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .hchips{display:flex;justify-content:center;margin:6px 0 2px}.hchips svg{margin-left:-8px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .looks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.looks button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:12px;font-weight:700;min-height:44px}.looks button[aria-pressed=true]{border-color:var(--coral);background:var(--coral3)}
 .sw{width:100%;height:34px;border-radius:8px;border:3px solid;box-sizing:border-box}.swc{display:flex;justify-content:center;flex-wrap:wrap;gap:1px}
+.top:has(.xbtn){gap:6px;padding:10px 12px}.top:has(.xbtn)>div{min-width:0}.top:has(.xbtn)>div:nth-child(2){flex:1}.top:has(.xbtn) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xbtn{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:0 10px;min-height:36px}
 .qk{display:flex;gap:6px}.qk .pill{min-height:36px;font-size:13px;font-weight:700}.qk .pill:disabled{opacity:.4}
 .cbts{display:flex;justify-content:space-between;gap:2px}.cbtn{border:0;background:none;padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;cursor:pointer}.cbtn:active{transform:scale(.92)}.cbtn:disabled{opacity:.35}.cbtn svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .rkov .panel{position:relative}.rkxw{position:sticky;top:0;height:0;display:flex;justify-content:flex-end;z-index:2}.rkx{width:40px;height:40px;margin-top:-4px;box-shadow:0 2px 8px rgba(0,0,0,.15);border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
@@ -2252,12 +2254,13 @@ function step() {
   const h = S.st.hand;
   if (h.over) return finishHand();
   if (h.toAct !== ME) {
-    const s = h.toAct;
+    const s = h.toAct, g = S.gid; // 나가기로 게임이 끝났으면 AI 차례를 멈춤
     S.thinking = s; render();
     setTimeout(() => {
+      if (S.gid !== g) return;
       const t0 = Date.now(), d = AI.decide(S.st, s, S.level, S.mem[s]);
       const wait = d.think * (S.np > 2 ? 0.35 : 1); // 여러 명이면 AI 생각 시간을 줄여 진행을 빠르게
-      setTimeout(() => { S.thinking = false; S.last[s] = actText(d.action, S.st.hand, s); S.cur.line.push({ who: nameOf(s), street: S.st.hand.street, text: S.last[s] }); G.applyAction(S.st, s, d.action); step(); }, Math.max(0, wait - (Date.now() - t0)));
+      setTimeout(() => { if (S.gid !== g) return; S.thinking = false; S.last[s] = actText(d.action, S.st.hand, s); S.cur.line.push({ who: nameOf(s), street: S.st.hand.street, text: S.last[s] }); G.applyAction(S.st, s, d.action); step(); }, Math.max(0, wait - (Date.now() - t0)));
     }, 30);
     return;
   }
@@ -2493,7 +2496,7 @@ function render() {
   S.drawn = { hand: h.no, board: h.board.length };
   const myName = h.board.length >= 3 ? E.categoryName(E.evaluate([...h.players[ME].cards, ...h.board])) : '';
   let html = `
-  ${S.screen === 'quiz' ? QZ.top() : `<div class="top"><div><b>홀덤의 신</b><small>${multi ? S.np + '인 · ' + LV[S.level][0] + ' AI ' + (S.np - 1) + '명' : 'vs ' + LV[S.level][0] + ' AI'} · ${st.handNo}번째 핸드</small></div>
+  ${S.screen === 'quiz' ? QZ.top() : `<div class="top">${S.screen === 'game' && !st.finished ? '<button class="xbtn" data-a="quitask" aria-label="게임 나가기">나가기</button>' : ''}<div><b>홀덤의 신</b><small>${multi ? S.np + '인 · ' + LV[S.level][0] + ' AI ' + (S.np - 1) + '명' : 'vs ' + LV[S.level][0] + ' AI'} · ${st.handNo}번째 핸드</small></div>
     <div style="text-align:center"><small>${lvNo + 1}단계 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
     <div style="text-align:right"><small>다음 단계까지</small><b>${left}핸드</b></div></div>
   <div class="prog"><i style="width:${(inLv / S.per) * 100}%"></i></div>`}
@@ -2518,6 +2521,7 @@ function render() {
   bind();
   if (S.rankOpen) $app.insertAdjacentHTML('beforeend', rankPanel(myCat(h.players[ME].cards, h.board)));
   SND.diff({ hand: st.handNo, log: h.log, board: h.board.length, over: h.over, myTurn: !h.over && h.toAct === ME && !st.seats[ME].out, allin: new Set(h.players.map((q, i) => (q && !q.folded && st.seats[i].stack === 0 ? i : -1)).filter((i) => i >= 0)) });
+  if (S.quitAsk) $app.insertAdjacentHTML('beforeend', `<div class="ov" data-a="quitno"><div class="panel" role="dialog" aria-label="나가기 확인" onclick="event.stopPropagation()"><h2>게임을 나갈까요?</h2><div class="note" style="text-align:left;font-size:14px">지금 하던 게임은 여기서 끝나고 기록에 저장되지 않아요.</div><div class="row"><button class="btn call" data-a="quitno">계속하기</button><button class="btn raise" data-a="quityes">나가기</button></div></div></div>`);
   if (S.screen === 'end') $app.insertAdjacentHTML('beforeend', endPanel());
   if (S.screen === 'review') $app.insertAdjacentHTML('beforeend', reviewPanel());
   if (S.screen === 'analysis') $app.insertAdjacentHTML('beforeend', analysisPanel());
@@ -2612,6 +2616,9 @@ function bind() {
     else if (a === 'again') newGame();
     else if (a === 'home') { if (S.recBak) { Object.assign(S, S.recBak); S.recBak = null; } S.recView = false; S.screen = 'start'; render(); }
     else if (a === 'start') newGame();
+    else if (a === 'quitask') { S.quitAsk = true; render(); }
+    else if (a === 'quitno') { S.quitAsk = false; render(); }
+    else if (a === 'quityes') { S.quitAsk = false; S.tok = (S.tok || 0) + 1; S.raise = null; S.thinking = false; S.gid = -1; S.screen = 'start'; render(); }
     else if (a === 'look') { S.lookOpen = true; render(); }
     else if (a === 'lookx') { S.lookOpen = false; render(); }
     else if (a === 'quiz') QZ.open();
