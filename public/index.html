@@ -136,6 +136,9 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .qk{display:flex;gap:6px}.qk .pill{min-height:36px;font-size:13px;font-weight:700}.qk .pill:disabled{opacity:.4}
 .cbts{display:flex;justify-content:space-between;gap:2px}.cbtn{border:0;background:none;padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;cursor:pointer}.cbtn:active{transform:scale(.92)}.cbtn:disabled{opacity:.35}.cbtn svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .rkov .panel{position:relative}.rkxw{position:sticky;top:0;height:0;display:flex;justify-content:flex-end;z-index:2}.rkx{width:40px;height:40px;margin-top:-4px;box-shadow:0 2px 8px rgba(0,0,0,.15);border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
+.mseat.ten{width:64px;transform:translate(-50%,-50%);padding:4px 3px 3px;border-radius:12px}.mseat.ten .mnm{font-size:11px;white-space:nowrap}.mseat.ten .mstk{font-size:13px}
+.mseat.ten .mcards{gap:2px;margin:2px 0}.mseat.ten .card.mini2{width:17px;height:24px;font-size:9px;border-radius:3px}.mseat.ten .bubble{font-size:10px}
+.table.multi.ten{margin-left:30px;margin-right:30px}
 </style>
 <div class="app" id="app"></div>
 <script>
@@ -228,7 +231,7 @@ function blindsForLevel(level, table = DEFAULT_BLINDS) {
 }
 
 function createTournament(players, opts = {}) {
-  if (players.length < 2 || players.length > 6) throw new Error('인원은 2~6명');
+  if (players.length < 2 || players.length > 10) throw new Error('인원은 2~10명');
   const stack = opts.startingStack ?? 15000;
   return {
     config: { startingStack: stack, blinds: opts.blinds ?? DEFAULT_BLINDS },
@@ -1148,7 +1151,7 @@ function decideMulti(st, me, lv, memAll, rng, L, opps) {
     const info = { street: 'preflop' };
     if (raises === 0) {
       const limpers = h.log.filter((e) => e.type === 'call' && (e.street || 'preflop') === 'preflop').length;
-      const openPct = Math.min(0.9, (lv.mOpenT || [0.6, 0.6, 0.45, 0.28, 0.21, 0.16])[Math.min(5, behind)] * (lv.open / 0.8) * (limpers ? 0.8 : 1) * (lv.mOpen || 1));
+      const openPct = Math.min(0.9, (lv.mOpenT || [0.6, 0.6, 0.45, 0.28, 0.21, 0.16, 0.14, 0.13, 0.12, 0.11])[Math.min(lv.mOpenT ? 5 : 9, behind)] /* 7명 이상: 앞자리일수록 더 좁게 */ * (lv.open / 0.8) * (limpers ? 0.8 : 1) * (lv.mOpen || 1));
       if (effBB <= 12 && lv.mJamEV) { // 올인 기대 이득: 뒤 사람들이 상위 c%로 콜한다고 보고 계산
         const c = Math.min(0.5, 0.06 + 0.9 / Math.max(2, effBB)); const pf = Math.pow(1 - c, Math.max(1, behind));
         const callR = new Float64Array(1326); for (let i = 0; i < 1326; i++) if (CLASS_PCT[COMBO_CLASS[i]] >= 1 - c) callR[i] = 1;
@@ -3269,13 +3272,14 @@ function renderRecords() {
     <button class="btn fold" data-a="home">처음으로</button></div>`;
 }
 
-// ── 온라인: 사람 2명(방장·친구) + AI 4명 ──
+// ── 온라인: 사람 2명(방장·친구) + AI 4명(6인) 또는 8명(10인) ──
 // 방장 폰이 엔진과 AI를 돌리고, 공개 상태를 db 문서 rooms/<코드> 에 씀.
 // 친구 패는 친구 공개키로 만든 비밀키(ECDH→AES)로 암호화해서 같은 문서에 넣음(구경꾼은 못 풂).
 // 친구는 rooms/<코드>/req/g 문서에 입장·준비·행동을 씀.
 const OL = (() => {
-  const HOST = 0, GUEST = 3, NP = 6;
-  const O = { phase: 'menu', err: '', code: '', isHost: false, set: { lv: 'god', stack: 15000, per: 10, time: 30 }, raise: null };
+  const HOST = 0; let GUEST = 3, NP = 6;
+  const setNP = (np) => { NP = np === 10 ? 10 : 6; GUEST = NP === 10 ? 5 : 3; }; // 친구는 맞은편 자리
+  const O = { phase: 'menu', err: '', code: '', isHost: false, set: { lv: 'god', stack: 15000, per: 10, time: 30, np: 6 }, raise: null };
   let net = null, unsub = [], key = null, myKeys = null, loopT = null, timerT = null;
 
   // ── 연결(실제: Claude db / 테스트: 가짜 db) ──
@@ -3350,6 +3354,7 @@ const OL = (() => {
   const isHuman = (s) => s === HOST || s === GUEST;
   const nm = (s) => (s === HOST ? '방장' : s === GUEST ? '친구' : 'AI ' + s);
   async function hostCreate() {
+    setNP(O.set.np);
     if (!(await connect())) { O.err = typeof FB !== 'undefined' ? WHY.v + '. 버튼을 한 번 더 눌러 주세요.' : '온라인을 쓸 수 없어요: ' + WHY.v + '. claude.ai에 로그인한 브라우저에서 열어 보세요.'; return draw(); }
     O.code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
     O.isHost = true; O.phase = 'lobby';
@@ -3554,7 +3559,7 @@ const OL = (() => {
     const r = snap.data();
     if (r.guest && r.guest !== net.uid) { O.err = '이미 다른 친구가 들어간 방이에요.'; return draw(); }
     const pub = await genKeys(); await derive(r.hostPub);
-    O.set = r.set; O.phase = 'lobby';
+    O.set = r.set; setNP(r.set.np); O.phase = 'lobby';
     try { await ref(reqP()).set({ uid: net.uid, pub, ready: false, act: null, beat: Date.now(), away: false }); }
     catch (e) { O.err = net.live ? '방에 들어갈 수 없어요: ' + (e && e.message || e) : '방에 들어갈 권한이 없어요. 방장이 공유 메뉴에서 내 이메일을 "편집자"로 초대해야 들어올 수 있어요.'; O.phase = 'menu'; return draw(); }
     liveSet({ role: 'guest', code: O.code, uid: net.uid, keys: await exportKeys() });
@@ -3580,7 +3585,7 @@ const OL = (() => {
     const r = snap.exists ? snap.data() : null;
     if (!r || r.phase === 'end' || (L0.role === 'host' && !L0.st)) { liveClear(); O.err = '이 게임은 이미 끝났거나 없어졌어요.'; return draw(); }
     await importKeys(L0.keys);
-    O.set = r.set; O.raise = null; O.rankOpen = false;
+    O.set = r.set; setNP(r.set.np); O.raise = null; O.rankOpen = false;
     if (L0.role === 'host') {
       O.isHost = true; H.room = { ...r, away: false }; H.keysJ = L0.keys;
       H.st = L0.st; H.mem = L0.mem; H.seq = L0.seq; H.gSeq = L0.gSeq; H.last = L0.last || {}; H.encFor = -1; H.gPub = null;
@@ -3615,7 +3620,7 @@ const OL = (() => {
     if (r.ver && r.ver < seenVer) return; // 더 오래된 상태는 무시
     if (r.ver) seenVer = r.ver;
     Gs.room = r;
-    O.set = r.set;
+    O.set = r.set; setNP(r.set.np);
     Gs.view = r.pub ? JSON.parse(r.pub) : null;
     if (Gs.view && Lat.sentAt && Gs.view.seq > Lat.sentSeq) { Lat.last = (Date.now() - Lat.sentAt) / 1000; Lat.sentAt = 0; }
     if (r.enc && r.enc.hand !== Gs.cardsFor) { try { Gs.cards = (await dec(r.enc.e)).cards; Gs.cardsFor = r.enc.hand; } catch (e) { O.err = '내 패를 풀 수 없어요(다시 들어와 주세요).'; } }
@@ -3652,14 +3657,16 @@ const OL = (() => {
   }
   const me = () => (O.isHost ? HOST : GUEST);
   const who = (s) => (s === me() ? '나' : s === HOST ? '방장' : s === GUEST ? '친구' : 'AI ' + s);
+  const pos10 = (k) => { const t = (k * 36 * Math.PI) / 180; return `left:${(50 - 40 * Math.sin(t)).toFixed(1)}%;top:${(51 + 43 * Math.cos(t)).toFixed(1)}%`; }; // 나는 아래, 9자리는 고르게
   const POS = [null, 'left:0;bottom:0', 'left:0;top:14%', 'left:50%;top:0;transform:translateX(-50%)', 'right:0;top:14%', 'right:0;bottom:0'];
   function draw() { if (S.screen === 'online' && !(O.raise && O.dragging)) appRender(); }
   function renderMenu() {
     const seg = (key, items, cur) => `<div class="seg">${items.map(([v, t]) => `<button data-o${key}="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
-    return `<div class="hero"><h1>홀덤의 신</h1><p>온라인 · 2명 + AI 4명</p></div><div class="setup">
+    return `<div class="hero"><h1>홀덤의 신</h1><p>온라인 · 2명 + AI ${(O.set.np || 6) - 2}명</p></div><div class="setup">
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}
       <h2>방 만들기 (방장)</h2>
-      <h2>AI 4명 실력</h2>${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), O.set.lv)}
+      <h2>인원</h2>${seg('np', [[6, '6인 (AI 4명)'], [10, '10인 (AI 8명)']], O.set.np || 6)}
+      <h2>AI 실력</h2>${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), O.set.lv)}
       <h2>시작 칩</h2>${seg('st', [[15000, '15,000'], [40000, '40,000']], O.set.stack)}
       <h2>블라인드가 오르는 간격</h2>${seg('per', [[10, '10핸드'], [20, '20핸드'], [30, '30핸드']], O.set.per)}
       <h2>행동 시간</h2>${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초']], O.set.time)}
@@ -3674,7 +3681,7 @@ const OL = (() => {
     const set = O.set;
     return `<div class="hero"><h1>방 코드</h1><p style="font-size:34px;font-weight:800;letter-spacing:8px;color:var(--ink)">${esc(O.code)}</p></div><div class="setup">
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}
-      <div class="note">AI 4명: ${LV[set.lv][0]} · 시작 칩 ${n(set.stack)} · ${set.per}핸드마다 블라인드 오름 · 행동 ${set.time}초</div>
+      <div class="note">${(set.np || 6) === 10 ? '10인' : '6인'} · AI ${(set.np || 6) - 2}명: ${LV[set.lv][0]} · 시작 칩 ${n(set.stack)} · ${set.per}핸드마다 블라인드 오름 · 행동 ${set.time}초</div>
       <div class="eq">방장 ${O.isHost ? '(나)' : ''} · <b>${rh ? '준비 완료' : '기다리는 중'}</b></div>
       <div class="eq">친구 ${O.isHost ? '' : '(나)'} · <b>${guestIn ? (rg ? '준비 완료' : '들어옴 · 기다리는 중') : '아직 안 들어옴'}</b></div>
       ${O.isHost && !guestIn ? '<div class="note">친구에게 이 페이지와 코드를 알려 주세요. 둘 다 준비하면 시작해요.</div>' : ''}
@@ -3692,7 +3699,7 @@ const OL = (() => {
       const cards = !p || fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
       const turn = !h.over && h.toAct === i;
       const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? `${secs}초` : '생각 중…') : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
-      return `<div class="mseat ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${POS[k]}">
+      return `<div class="mseat ${NP === 10 ? 'ten' : ''} ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${NP === 10 ? pos10(k) : POS[k]}">
         <div class="mnm">${who(i)}${v.button === i ? ' <span class="dmini">D</span>' : ''}</div><div class="mstk">${out ? (v.places[i] ? v.places[i] + '등' : '탈락') : n(sv.stack)}</div>
         <div class="mcards">${cards}</div><div class="bubble">${status}${p && p.bet && !h.over ? ' · ' + chipPile(p.bet, 6) + n(p.bet) : ''}</div></div>`;
     }).join('');
@@ -3722,7 +3729,7 @@ const OL = (() => {
       <div style="text-align:right"><small>다음 단계까지</small><b>${left}핸드</b></div></div>
       <div class="prog"><i style="width:${(inLv / O.set.per) * 100}%"></i></div>
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}${pauseNote(v)}<div class="note" style="font-size:11px">연결: ${net && net.live ? '서버 실시간' : ch ? '빠른 통로' + (O.isHost ? '' : ' (받은 ' + chGot + ')') : '저장소 직접 확인(1.5초마다)' + (chErr ? ' · ' + chErr : '')}${!O.isHost && Lat.last !== null ? ' · 내 행동 반영까지 ' + Lat.last.toFixed(1) + '초' : ''}</div>
-      <div class="table multi"><div class="felt"></div>${seats}
+      <div class="table multi ${NP === 10 ? 'ten' : ''}"><div class="felt"></div>${seats}
         <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (h.board[i] !== undefined ? card(h.board[i]) : '<div class="card slot"></div>')).join('')}</div></div></div>
       <div class="sheet"><div class="me"><div class="cards">${mine ? mine.map((c) => card(c, 'big' + (winSeats.includes(M) ? ' win' : ''))).join('') : ''}</div>
         <div class="info"><span class="nm">나 · 남은 칩${v.button === M ? ' · 버튼(D)' : ''}${h.players[M] && h.players[M].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[M].bet) : ''}</span><span class="stk">${n(v.seats[M].stack)}</span>
@@ -3746,7 +3753,7 @@ const OL = (() => {
     let k = 0; (v.log || []).forEach((e, i) => { if (e.seat === M && !['sb', 'bb'].includes(e.type) && dec[k]) line[i].d = dec[k++]; });
     O.hist.unshift({ no: v.handNo, mine: p.cards.slice(), line, board: h.board.slice(), msg, net: net2, others: [], dec, sum: dec.length ? summary(dec) : { same: 0, total: 0, lost: 0, cats: [0, 0, 0, 0, 0], gLoss: 0 } });
     O.chips.push(v.seats[M].stack); O.lastPlace = v.places[M] || 0;
-    REC.save({ id: O.gid, t: O.gid, mode: 'online', np: 6, level: O.set.lv, hands: O.hist.length, place: v.places[M] || 0, net: v.seats[M].stack - O.set.stack, stack: O.set.stack }, O.hist, O.chips);
+    REC.save({ id: O.gid, t: O.gid, mode: 'online', np: NP, level: O.set.lv, hands: O.hist.length, place: v.places[M] || 0, net: v.seats[M].stack - O.set.stack, stack: O.set.stack }, O.hist, O.chips);
   }
   const stale = () => !O.isHost && Gs.room && Date.now() - Gs.room.beat > 30000;
   const mmss = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
@@ -3815,6 +3822,7 @@ const OL = (() => {
   function act(a) { O.raise = null; noteDecision(a); if (O.isHost) humanAct(HOST, a); else guestAct(a); draw(); }
   function bind(root) {
     const v = O.phase === 'play' || O.phase === 'end' ? viewNow() : null, L = v && v.legal;
+    root.querySelectorAll('[data-onp]').forEach((b) => (b.onclick = () => { O.set.np = +b.dataset.onp; draw(); }));
     root.querySelectorAll('[data-olv]').forEach((b) => (b.onclick = () => { O.set.lv = b.dataset.olv; draw(); }));
     root.querySelectorAll('[data-ost]').forEach((b) => (b.onclick = () => { O.set.stack = +b.dataset.ost; draw(); }));
     root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; draw(); }));
