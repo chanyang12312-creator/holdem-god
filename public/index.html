@@ -131,6 +131,8 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .hchips{display:flex;justify-content:center;margin:6px 0 2px}.hchips svg{margin-left:-8px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .looks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.looks button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:12px;font-weight:700;min-height:44px}.looks button[aria-pressed=true]{border-color:var(--coral);background:var(--coral3)}
 .sw{width:100%;height:34px;border-radius:8px;border:3px solid;box-sizing:border-box}.swc{display:flex;justify-content:center;flex-wrap:wrap;gap:1px}
+.qk{display:flex;gap:6px}.qk .pill{min-height:36px;font-size:13px;font-weight:700}.qk .pill:disabled{opacity:.4}
+.cbts{display:flex;justify-content:space-between;gap:2px}.cbtn{border:0;background:none;padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;cursor:pointer}.cbtn:active{transform:scale(.92)}.cbtn:disabled{opacity:.35}.cbtn svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .rkov .panel{position:relative}.rkxw{position:sticky;top:0;height:0;display:flex;justify-content:flex-end;z-index:2}.rkx{width:40px;height:40px;margin-top:-4px;box-shadow:0 2px 8px rgba(0,0,0,.15);border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer}
 </style>
 <div class="app" id="app"></div>
@@ -2531,18 +2533,43 @@ function raiseBar(L, inRow) {
   return `<div class="vs${inRow ? ' inrow' : ''}"><span data-to="${L.maxRaiseTo}">올인</span><div class="vt" id="vt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${S.raise.to === L.maxRaiseTo ? '올인' : n(S.raise.to)}</em></b></div><span data-to="${raiseMin(L)}">최소</span></div>`;
 }
 // 칩 막대: 손가락을 일정 거리(STEP_PX) 움직일 때마다 100씩, 바뀔 때마다 짧은 진동(툭툭)
-const STEP_PX = 9;
+// 천천히 끌면 한 칸에 100, 빨리 끌면 500, 아주 빨리 끌면 1,000(칩이 많을 때 2,000)
+const STEP_PX = 7;
 function stepDrag(vt, range, cur, apply, onDown, onUp) {
-  let y0 = 0, v0 = 0, last = 0;
-  vt.onpointerdown = (e) => { vt.setPointerCapture(e.pointerId); y0 = e.clientY; v0 = last = cur(); if (onDown) onDown(); e.preventDefault(); };
+  let yl = 0, acc = 0, tl = 0, last = 0;
+  vt.onpointerdown = (e) => { vt.setPointerCapture(e.pointerId); yl = e.clientY; tl = e.timeStamp || Date.now(); acc = 0; last = cur(); if (onDown) onDown(); e.preventDefault(); };
   vt.onpointermove = (e) => {
     if (!vt.hasPointerCapture(e.pointerId)) return;
-    const [mn, mx] = range(), k = Math.round((y0 - e.clientY) / STEP_PX);
-    let v = k === 0 ? v0 : Math.round((v0 + k * 100) / 100) * 100;
+    const [mn, mx] = range(), now = e.timeStamp || Date.now(), dy = yl - e.clientY, dt = Math.max(1, now - tl);
+    yl = e.clientY; tl = now; acc += dy;
+    const sp = Math.abs(dy) / dt, unit = sp > 1.2 ? (mx - mn > 30000 ? 2000 : 1000) : sp > 0.5 ? 500 : 100;
+    const k = acc > 0 ? Math.floor(acc / STEP_PX) : Math.ceil(acc / STEP_PX); if (!k) return;
+    acc -= k * STEP_PX;
+    let v = Math.round((last + k * unit) / 100) * 100;
     if (v < mn) v = mn; if (v > mx) v = mx;
     if (v !== last) { last = v; apply(v); try { if (navigator.vibrate) navigator.vibrate(8); } catch (err) {} }
   };
   vt.onpointerup = vt.onpointercancel = () => { if (onUp) onUp(); };
+}
+// 칩으로 베팅: 최소 레이즈부터 시작, 칩을 누를 때마다 더함. 팟 1/3·1/2, 올인, 되돌리기, 처음부터
+function betPad(R, L, tag) {
+  const mn = raiseMin(L), mx = L.maxRaiseTo;
+  const chips = CHIP_DEN.slice().reverse().map(([v, c1, c2, c3]) => `<button class="cbtn" data-${tag}="c${v}" aria-label="${chipFmt(v)} 더하기" ${R.to >= mx ? "disabled" : ""}>${chipSvg(v, c1, c2, 18, c3)}</button>`).join('');
+  return `<div class="qk"><button class="pill" data-${tag}="q3">팟 1/3</button><button class="pill" data-${tag}="q2">팟 1/2</button><button class="pill" data-${tag}="all">올인</button></div>
+    <div class="cbts">${chips}</div>
+    <div class="qk"><button class="pill" data-${tag}="undo" ${R.hist && R.hist.length ? '' : 'disabled'}>되돌리기</button><button class="pill" data-${tag}="reset" ${R.to > mn ? '' : 'disabled'}>처음부터 (${n(mn)})</button></div>`;
+}
+function betApply(R, L, h, cmd) {
+  const mn = raiseMin(L), mx = L.maxRaiseTo, pot = potOf(h), toCall = L.toCall || 0;
+  R.hist = R.hist || [];
+  const clamp = (x) => Math.max(mn, Math.min(mx, x));
+  if (cmd === 'undo') { if (R.hist.length) R.to = R.hist.pop(); return; }
+  R.hist.push(R.to);
+  if (cmd === 'reset') { R.to = mn; R.hist = []; }
+  else if (cmd === 'all') R.to = mx;
+  else if (cmd === 'q3' || cmd === 'q2') { const f = cmd === 'q3' ? 1 / 3 : 1 / 2; R.to = clamp(Math.round((h.currentBet + f * (pot + toCall)) / 100) * 100); }
+  else if (cmd[0] === 'c') R.to = clamp(R.to + +cmd.slice(1));
+  try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
 }
 function bindRaiseBar() {
   const vt = document.getElementById('vt'); if (!vt) return;
@@ -2563,7 +2590,7 @@ function controls(L, h) {
       <div class="row"><button class="pill" data-a="review">복기 보기</button>${S.st.finished ? '' : '<button class="btn raise" data-a="next">다음 핸드</button>'}</div>`;
   }
   if (!L) return `<div class="note">${S.thinking ? 'AI가 생각하는 중이에요' : ''}</div><div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
-  if (S.raise) return `<div class="row"><button class="btn fold" data-a="cancel">취소</button><button class="btn raise" data-a="confirm" id="cf">${raiseLabel(L, h)}</button></div>`;
+  if (S.raise) return betPad(S.raise, L, 'bp') + `<div class="row"><button class="btn fold" data-a="cancel">취소</button><button class="btn raise" data-a="confirm" id="cf">${raiseLabel(L, h)}</button></div>`;
   return `<div class="row"><button class="btn fold" data-a="fold" ${L.canCheck ? 'disabled' : ''}>폴드</button>
     <button class="btn call" data-a="call">${L.canCheck ? '체크' : (L.toCall >= S.st.seats[ME].stack ? '올인 콜 ' : '콜 ') + n(L.toCall)}</button>
     <button class="btn raise" data-a="raise" ${L.canRaise ? '' : 'disabled'}>${h.currentBet === 0 ? '벳' : '레이즈'}</button></div>`;
@@ -2601,7 +2628,8 @@ function bind() {
     } catch (e) { REC.R.err = '기록을 열 수 없어요: ' + (e && e.message || e); render(); }
   }));
   $app.querySelectorAll('[data-hv]').forEach((b) => (b.onclick = () => { S.view = +b.dataset.hv; if (S.screen === 'analysis') S.screen = 'review'; render(); }));
-  $app.querySelectorAll('[data-to]').forEach((b) => (b.onclick = () => { S.raise.to = +b.dataset.to; render(); }));
+  $app.querySelectorAll('[data-to]').forEach((b) => (b.onclick = () => { S.raise.hist = S.raise.hist || []; S.raise.hist.push(S.raise.to); S.raise.to = +b.dataset.to; render(); }));
+  $app.querySelectorAll('[data-bp]').forEach((b) => (b.onclick = () => { const L = G.legalActions(S.st); if (!L || !S.raise) return; betApply(S.raise, L, S.st.hand, b.dataset.bp); render(); }));
   bindRaiseBar();
   $app.querySelectorAll('[data-np]').forEach((b) => (b.onclick = () => { S.np = +b.dataset.np; save(); render(); }));
   $app.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { S.stack = +b.dataset.st; save(); render(); }));
@@ -3651,7 +3679,7 @@ const OL = (() => {
       if (h.over) return `<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
       if (v.seats[M].out) return (rbRow || `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`) + '<div class="row"><button class="pill" data-oa="review">내 복기 보기</button><button class="pill" data-oa="analysis">전체 분석</button></div>';
       if (!L) return `<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
-      if (O.raise) return `<div class="row"><button class="btn fold" data-oa="rcancel">취소</button><button class="btn raise" data-oa="rconfirm" id="ocf">${rLabel(L, h)}</button></div>`;
+      if (O.raise) return betPad(O.raise, L, 'obp') + `<div class="row"><button class="btn fold" data-oa="rcancel">취소</button><button class="btn raise" data-oa="rconfirm" id="ocf">${rLabel(L, h)}</button></div>`;
       return `<div class="row"><button class="btn fold" data-oa="fold" ${L.canCheck ? 'disabled' : ''}>폴드</button>
         <button class="btn call" data-oa="call">${L.canCheck ? '체크' : (L.toCall >= v.seats[M].stack ? '올인 콜 ' : '콜 ') + n(L.toCall)}</button>
         <button class="btn raise" data-oa="raise" ${L.canRaise ? '' : 'disabled'}>${h.currentBet === 0 ? '벳' : '레이즈'}</button></div>`;
@@ -3758,7 +3786,8 @@ const OL = (() => {
     root.querySelectorAll('[data-ost]').forEach((b) => (b.onclick = () => { O.set.stack = +b.dataset.ost; draw(); }));
     root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; draw(); }));
     root.querySelectorAll('[data-otm]').forEach((b) => (b.onclick = () => { O.set.time = +b.dataset.otm; draw(); }));
-    root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.to = +b.dataset.oto; draw(); }));
+    root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.hist = O.raise.hist || []; O.raise.hist.push(O.raise.to); O.raise.to = +b.dataset.oto; draw(); }));
+    root.querySelectorAll('[data-obp]').forEach((b) => (b.onclick = () => { if (!L || !O.raise) return; betApply(O.raise, L, v.hand, b.dataset.obp); draw(); }));
     root.querySelectorAll('[data-a=rclose]').forEach((b) => (b.onclick = () => { O.rankOpen = false; rkClosed(); draw(); }));
     root.querySelectorAll('[data-oa]').forEach((b) => (b.onclick = () => {
       const a = b.dataset.oa; O.err = '';
