@@ -2218,7 +2218,7 @@ const handTop = (c) => { const k = AI.classOf(c[0], c[1]); return Math.max(1, Ma
 const nameOf = (i) => (i === ME ? '나' : S.np === 2 ? 'AI' : 'AI ' + i);
 const liveOpps = (h) => h.players.map((p, i) => (p && !p.folded && i !== ME ? i : -1)).filter((i) => i >= 0);
 let S = { screen: 'start', level: 'god', showEq: false, stack: 15000, per: 10, np: 2 };
-if (window.__mockNet) window.__S = () => S; // 테스트용
+if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; } // 테스트용
 try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([10, 20, 30].includes(p.per)) S.per = p.per; if ([2, 6].includes(p.np)) S.np = p.np; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
 const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, stack: S.stack, per: S.per, np: S.np, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
 
@@ -2537,16 +2537,16 @@ function raiseBar(L, inRow) {
   return `<div class="vs${inRow ? ' inrow' : ''}"><span data-to="${L.maxRaiseTo}">올인</span><div class="vt" id="vt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${S.raise.to === L.maxRaiseTo ? '올인' : n(S.raise.to)}</em></b></div><span data-to="${raiseMin(L)}">최소</span></div>`;
 }
 // 칩 막대: 손가락을 일정 거리(STEP_PX) 움직일 때마다 100씩, 바뀔 때마다 짧은 진동(툭툭)
-// 천천히 끌면 한 칸에 100, 빨리 끌면 500, 아주 빨리 끌면 1,000(칩이 많을 때 2,000)
+// 한 칸 = 빅블라인드의 절반(최소 100). 천천히 끌면 1칸, 보통 속도면 5칸, 빠르면 10칸씩
 const STEP_PX = 7;
-function stepDrag(vt, range, cur, apply, onDown, onUp) {
+function stepDrag(vt, range, cur, apply, onDown, onUp, base = () => 100) {
   let yl = 0, acc = 0, tl = 0, last = 0;
   vt.onpointerdown = (e) => { vt.setPointerCapture(e.pointerId); yl = e.clientY; tl = e.timeStamp || Date.now(); acc = 0; last = cur(); if (onDown) onDown(); e.preventDefault(); };
   vt.onpointermove = (e) => {
     if (!vt.hasPointerCapture(e.pointerId)) return;
     const [mn, mx] = range(), now = e.timeStamp || Date.now(), dy = yl - e.clientY, dt = Math.max(1, now - tl);
     yl = e.clientY; tl = now; acc += dy;
-    const sp = Math.abs(dy) / dt, unit = sp > 1.2 ? (mx - mn > 30000 ? 2000 : 1000) : sp > 0.5 ? 500 : 100;
+    const b = base(), sp = Math.abs(dy) / dt, unit = sp > 0.9 ? b * 10 : sp > 0.35 ? b * 5 : b;
     const k = acc > 0 ? Math.floor(acc / STEP_PX) : Math.ceil(acc / STEP_PX); if (!k) return;
     acc -= k * STEP_PX;
     let v = Math.round((last + k * unit) / 100) * 100;
@@ -2572,7 +2572,7 @@ function betApply(R, L, h, cmd) {
   if (cmd === 'reset') { R.to = mn; R.hist = []; }
   else if (cmd === 'all') R.to = mx;
   else if (cmd === 'q3' || cmd === 'q2') { const f = cmd === 'q3' ? 1 / 3 : 1 / 2; R.to = clamp(Math.round((h.currentBet + f * (pot + toCall)) / 100) * 100); }
-  else if (cmd[0] === 'c') R.to = clamp(R.to + +cmd.slice(1));
+  else if (cmd[0] === 'c') { R.to = clamp(R.to + +cmd.slice(1)); SND.chip(); }
   try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
 }
 function bindRaiseBar() {
@@ -2585,7 +2585,7 @@ function bindRaiseBar() {
     vt.querySelector('em').textContent = v === mx ? '올인' : n(v);
     const cf = document.getElementById('cf'); if (cf) cf.textContent = raiseLabel(L, S.st.hand);
   };
-  stepDrag(vt, () => { const L = G.legalActions(S.st); return [raiseMin(L), L.maxRaiseTo]; }, () => S.raise.to, set);
+  stepDrag(vt, () => { const L = G.legalActions(S.st); return [raiseMin(L), L.maxRaiseTo]; }, () => S.raise.to, set, null, null, () => Math.max(100, Math.round(S.st.hand.bb / 200) * 100));
 }
 function controls(L, h) {
   if (h.over) {
@@ -2623,6 +2623,7 @@ function bind() {
     else if (a === 'lookx') { S.lookOpen = false; render(); }
     else if (a === 'quiz') QZ.open();
     else if (a === 'olresume') OL.resume();
+    else if (a === 'olback') OL.back();
     else if (a === 'online') { S.screen = 'online'; render(); }
     else if (a === 'records') { S.screen = 'records'; REC.R.list = null; render(); REC.load().then(() => { if (S.screen === 'records') render(); }); }
   }));
@@ -2661,7 +2662,8 @@ function renderStart() {
   $app.innerHTML = `<div class="hero"><div class="hlogo"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13a4 4 0 0 0 7 2.6V17l-2 5h6l-2-5v-1.4A4 4 0 0 0 20 13c0-4-5-7-8-11z" fill="var(--coral)"/></svg></div><h1>홀덤의 신</h1><p>AI와 텍사스 홀덤 대결</p><div class="hchips">${deco}</div></div>
   <div class="setup">
     <button class="pill" data-a="look">꾸미기 · 테마 ${THEMES[LOOK.theme]} · 칩 ${CHIP_SKINS[LOOK.chip].n}</button>
-    ${OL.liveInfo() ? `<button class="btn raise" data-a="olresume">진행 중인 온라인 게임 이어하기 (${esc(OL.liveInfo().code)})</button>` : ''}
+    ${OL.leftInfo() ? `<button class="btn raise" data-a="olback">온라인 게임으로 돌아가기 (${esc(OL.leftInfo().code)}) · 5분 안에</button>` : ''}
+    ${!OL.leftInfo() && OL.liveInfo() ? `<button class="btn raise" data-a="olresume">진행 중인 온라인 게임 이어하기 (${esc(OL.liveInfo().code)})</button>` : ''}
     <h2>난이도</h2>
     ${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), S.level)}
     <div class="desc">${LV[S.level][1]}</div>
@@ -3105,7 +3107,18 @@ const SND = (() => {
     if (v.myTurn && !prev.myTurn) setTimeout(() => play('turn', .6), 200);
     prev = { hand: v.hand, n: v.log.length, board: v.board, over: v.over, myTurn: v.myTurn };
   }
-  return { play, diff, syncMusic, unlock };
+  // 칩 버튼 소리(Q1 · 뭉뚝한 플라스틱 찹): 파일 없이 만들어 냄, 크기 80%
+  let nz = null;
+  function chip() {
+    if (window.__mockNet) (window.__sndLog = window.__sndLog || []).push('chip');
+    if (!on() || !ctx) return;
+    if (ctx.state === 'suspended') ctx.resume();
+    if (!nz) { nz = ctx.createBuffer(1, ctx.sampleRate * 0.3, ctx.sampleRate); const d = nz.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    const t = ctx.currentTime + 0.005, out = ctx.createGain(); out.gain.value = 0.8; out.connect(ctx.destination);
+    const hit = (dt, f, q, dur, v, type) => { const s = ctx.createBufferSource(); s.buffer = nz; const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = ctx.createGain(); g.gain.setValueAtTime(0, t + dt); g.gain.linearRampToValueAtTime(v, t + dt + 0.002); g.gain.exponentialRampToValueAtTime(0.0008, t + dt + dur); s.connect(b); b.connect(g); g.connect(out); s.start(t + dt); s.stop(t + dt + dur + 0.02); };
+    hit(0, 1650, 1.1, 0.042, 0.85, 'bandpass'); hit(0, 800, 0.8, 0.045, 0.5, 'lowpass'); hit(0.01, 1200, 0.7, 0.09, 0.14, 'lowpass');
+  }
+  return { play, diff, syncMusic, unlock, chip };
 })();
 
 // 칩 그림(세라믹 프린트): 금액을 칩 종류별로 나눠 위에서 본 칩을 겹쳐 쌓음
@@ -3340,7 +3353,7 @@ const OL = (() => {
     if (!(await connect())) { O.err = typeof FB !== 'undefined' ? WHY.v + '. 버튼을 한 번 더 눌러 주세요.' : '온라인을 쓸 수 없어요: ' + WHY.v + '. claude.ai에 로그인한 브라우저에서 열어 보세요.'; return draw(); }
     O.code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
     O.isHost = true; O.phase = 'lobby';
-    const hostPub = await genKeys(); H.keysJ = await exportKeys(); H.gPub = null; H.pause = null; H.gAwaySince = 0; H.hostAway = false;
+    const hostPub = await genKeys(); H.keysJ = await exportKeys(); H.gPub = null; H.pause = null; H.gAwaySince = 0; H.hostAway = false; H.hostLeft = false; H.hAwaySince = 0; O.left = false;
     H.room = { v: 1, host: net.uid, guest: null, set: O.set, phase: 'lobby', readyH: false, readyG: false, hostPub, pub: null, enc: null, seq: 0, beat: Date.now() };
     try { await ref(roomP()).set(H.room); } catch (e) { O.err = net.live ? '방을 만들 수 없어요: ' + (e && e.message || e) : '방을 만들 수 없어요: 이 페이지에 쓸 권한이 없어요. 페이지 주인이거나, 주인이 내 이메일을 "편집자"로 초대해야 해요.'; O.phase = 'menu'; return draw(); }
     listen(reqP(), onReq);
@@ -3377,7 +3390,9 @@ const OL = (() => {
     newHand();
   }
   function newHand() {
-    const st = H.st; H.last = {}; H.encFor = -1; applyRebuys();
+    const st = H.st; H.last = {}; H.encFor = -1;
+    forceOuts(); if (st.finished) { markBusts(); endGame(); return; }
+    applyRebuys();
     G.startHand(st, { level: Math.floor(st.handNo / O.set.per) });
     advance();
   }
@@ -3395,7 +3410,7 @@ const OL = (() => {
     }
     H.seq++;
     const s = h.toAct;
-    if (isHuman(s)) { H.deadline = Date.now() + (s === GUEST && guestGone() ? 1500 : O.set.time * 1000); H.thinking = -1; publish(); return; }
+    if (isHuman(s)) { H.deadline = Date.now() + ((s === GUEST && guestGone()) || (s === HOST && hostGone()) ? 1500 : O.set.time * 1000); H.thinking = -1; publish(); return; }
     if (H.pause) { H.pendingAI = true; H.deadline = 0; H.thinking = -1; publish(); return; } // 멈춤: 돌아오면 이어서
     H.deadline = 0; H.thinking = s; publish();
     const humansIn = [HOST, GUEST].some((x) => !st.seats[x].out);
@@ -3430,7 +3445,7 @@ const OL = (() => {
   const rbUsed = (s) => ((H.st && H.st.rebuys) || [])[s] || 0;
   function rebuy(s) {
     const st = H.st;
-    if (!st || H.room.phase !== 'play' || !isHuman(s) || !st.seats[s].out || rbUsed(s) >= RB_MAX || (st.rbPend || [])[s]) return;
+    if (!st || H.room.phase !== 'play' || !isHuman(s) || !st.seats[s].out || rbUsed(s) >= RB_MAX || (st.rbPend || [])[s] || (st.kicked || [])[s]) return;
     st.rebuys = st.rebuys || Array(NP).fill(0); st.rebuys[s]++;
     st.rbPend = st.rbPend || Array(NP).fill(false); st.rbPend[s] = true;
     if (st.finished) { // 마지막 두 명에서 탈락한 경우: 끝내지 않고 이어 감
@@ -3467,11 +3482,22 @@ const OL = (() => {
   const AWAY_MAX = window.__awayMax || 300000, BEAT_OLD = window.__beatOld || 25000;
   const guestAwayNow = () => { const r = H.req; return !!r && (!!r.away || (r.beat ? Date.now() - r.beat > BEAT_OLD : false)); };
   const guestGone = () => !!H.gAwaySince && guestAwayNow() && Date.now() - H.gAwaySince >= AWAY_MAX;
+  const hostGone = () => !!H.hAwaySince && (H.hostAway || H.hostLeft) && Date.now() - H.hAwaySince >= AWAY_MAX;
+  function forceOuts() { // 5분 넘게 나가 있으면 탈락(핸드 사이에)
+    const st = H.st;
+    for (const [s, g] of [[GUEST, guestGone()], [HOST, hostGone()]]) {
+      if (!g || st.seats[s].out) continue;
+      st.seats[s].stack = 0; st.seats[s].out = true; st.seats[s].place = st.seats.filter((x) => !x.out).length + 1;
+      st.kicked = st.kicked || []; st.kicked[s] = true; if (st.rbPend) st.rbPend[s] = false;
+    }
+    const alive = st.seats.filter((x) => !x.out); if (alive.length === 1) { st.finished = true; alive[0].place = 1; }
+  }
   function updatePause() {
     if (!H.st || !H.room || H.room.phase !== 'play') return;
     const now = Date.now();
     let who = null;
-    if (H.hostAway) who = 'host';
+    const hostOff = H.hostAway || H.hostLeft;
+    if (hostOff && !H.st.seats[HOST].out) { if (!H.hAwaySince) H.hAwaySince = now; if (now - H.hAwaySince < AWAY_MAX) who = 'host'; } else H.hAwaySince = 0;
     if (!H.st.seats[GUEST].out && guestAwayNow()) { if (!H.gAwaySince) H.gAwaySince = now; if (!who && now - H.gAwaySince < AWAY_MAX) who = 'guest'; }
     else H.gAwaySince = 0;
     const was = H.pause;
@@ -3501,7 +3527,7 @@ const OL = (() => {
         v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.seq = H.seq; v.nextAt = H.nextAt;
         v.legal = h && !h.over && h.toAct === GUEST ? G.legalActions(st) : null;
         v.places = st.seats.map((x) => x.place || 0); v.log = h ? h.log : [];
-        v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid;
+        v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid; v.kicked = st.kicked || [];
         v.snap = h && !h.over && h.toAct === GUEST ? AI.__sanitize(st, -1) : null; // 친구 휴대폰이 자기 결정 채점에 씀(패·덱 없음)
       }
       saveLive();
@@ -3511,8 +3537,8 @@ const OL = (() => {
       draw();
       emit('st', H.room);
       const now = Date.now();
-      if (now - (H.dbAt || 0) > (net.live ? 0 : 1500) || H.room.phase !== 'play' || (h && h.over)) { H.dbAt = now; await ref(roomP()).update({ phase: H.room.phase, pub: H.room.pub, enc: H.room.enc, beat: H.room.beat, ver: H.room.ver, readyH: H.room.readyH, readyG: H.room.readyG }); }
-      else if (!H.dbT) H.dbT = setTimeout(() => { H.dbT = null; H.dbAt = Date.now(); ref(roomP()).update({ phase: H.room.phase, pub: H.room.pub, enc: H.room.enc, beat: H.room.beat, ver: H.room.ver, readyH: H.room.readyH, readyG: H.room.readyG }).catch(() => {}); }, 1600);
+      if (now - (H.dbAt || 0) > (net.live ? 0 : 1500) || H.room.phase !== 'play' || (h && h.over)) { H.dbAt = now; await ref(roomP()).update({ phase: H.room.phase, pub: H.room.pub, enc: H.room.enc, beat: H.room.beat, ver: H.room.ver, readyH: H.room.readyH, readyG: H.room.readyG, away: !!H.room.away }); }
+      else if (!H.dbT) H.dbT = setTimeout(() => { H.dbT = null; H.dbAt = Date.now(); ref(roomP()).update({ phase: H.room.phase, pub: H.room.pub, enc: H.room.enc, beat: H.room.beat, ver: H.room.ver, readyH: H.room.readyH, readyG: H.room.readyG, away: !!H.room.away }).catch(() => {}); }, 1600);
     } catch (e) { O.err = '저장 오류: ' + (e && e.message || e); }
     pubBusy = false; draw();
     if (pubAgain) { pubAgain = false; publish(); }
@@ -3541,7 +3567,7 @@ const OL = (() => {
   let beatT = null;
   function startBeat() {
     clearInterval(beatT);
-    beatT = setInterval(() => { if (!O.isHost && O.code && !document.hidden) ref(reqP()).update({ beat: Date.now(), away: false }).catch(() => {}); }, window.__beatEvery || 10000);
+    beatT = setInterval(() => { if (!O.isHost && O.code && !document.hidden) ref(reqP()).update({ beat: Date.now(), away: !!O.left }).catch(() => {}); }, window.__beatEvery || 10000);
   }
   // ── 이어하기: 시작 화면의 버튼에서 ──
   async function resume() {
@@ -3558,7 +3584,7 @@ const OL = (() => {
     if (L0.role === 'host') {
       O.isHost = true; H.room = { ...r, away: false }; H.keysJ = L0.keys;
       H.st = L0.st; H.mem = L0.mem; H.seq = L0.seq; H.gSeq = L0.gSeq; H.last = L0.last || {}; H.encFor = -1; H.gPub = null;
-      H.pause = null; H.gAwaySince = 0; H.hostAway = false; H.pendingAI = false; H.thinking = -1;
+      H.pause = null; H.gAwaySince = 0; H.hostAway = false; H.hostLeft = false; H.hAwaySince = 0; O.left = false; H.pendingAI = false; H.thinking = -1;
       ver = Math.max(ver, r.ver || 0) + 1;
       O.phase = 'play'; O.gid = Date.now(); O.hist = []; O.chips = [H.st.seats[HOST].stack]; O.recNo = -1; H.room.phase = 'play';
       try { const rq = await ref(reqP()).get(); if (rq.exists) { H.req = rq.data(); if (H.req.pub) { await derive(H.req.pub); H.gPub = JSON.stringify(H.req.pub); } } } catch (e) {}
@@ -3615,7 +3641,7 @@ const OL = (() => {
     if (O.isHost) {
       const st = H.st; if (!st) return null;
       const v = G.publicView(st, HOST); v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt;
-      v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0;
+      v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.kicked = st.kicked || [];
       return v;
     }
     const v = Gs.view; if (!v) return null;
@@ -3679,7 +3705,7 @@ const OL = (() => {
       const r = h.result, ws = [...new Set(r.pots.flatMap((p) => p.winners))];
       msg = (r.showdown ? r.hands.map((x) => `${who(x.seat)} ${x.name}`).join(' · ') + ' → ' : '') + ws.map(who).join(', ') + ' 승';
     }
-    const rbLeft = 3 - ((v.rb || [])[M] || 0), rbP = (v.rbPend || [])[M];
+    const rbLeft = (v.kicked || [])[M] ? 0 : 3 - ((v.rb || [])[M] || 0), rbP = (v.rbPend || [])[M];
     const rbRow = !v.seats[M].out ? '' : rbP ? '<div class="note">리바인했어요 · 다음 핸드부터 다시 참가해요</div>'
       : rbLeft > 0 ? `<div class="row"><button class="btn raise" data-oa="rebuy">리바인 (${n(O.set.stack)}칩 · ${rbLeft}번 남음)</button></div>${v.rbWait ? `<div class="note">${Math.max(0, Math.ceil((v.rbWait - Date.now()) / 1000))}초 안에 안 하면 게임이 끝나요</div>` : ''}` : '';
     const ctl = (() => {
@@ -3691,7 +3717,7 @@ const OL = (() => {
         <button class="btn call" data-oa="call">${L.canCheck ? '체크' : (L.toCall >= v.seats[M].stack ? '올인 콜 ' : '콜 ') + n(L.toCall)}</button>
         <button class="btn raise" data-oa="raise" ${L.canRaise ? '' : 'disabled'}>${h.currentBet === 0 ? '벳' : '레이즈'}</button></div>`;
     })();
-    return `<div class="top"><div><b>홀덤의 신 온라인</b><small>코드 ${esc(O.code)} · ${v.handNo}번째 핸드</small></div>
+    return `<div class="top"><button class="xbtn" data-oa="leaveask" aria-label="게임 나가기">나가기</button><div><b>홀덤의 신 온라인</b><small>코드 ${esc(O.code)} · ${v.handNo}번째 핸드</small></div>
       <div style="text-align:center"><small>${lvNo + 1}단계 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
       <div style="text-align:right"><small>다음 단계까지</small><b>${left}핸드</b></div></div>
       <div class="prog"><i style="width:${(inLv / O.set.per) * 100}%"></i></div>
@@ -3728,12 +3754,12 @@ const OL = (() => {
     const red = (t) => `<div class="note" style="color:var(--coral)">${t}</div>`;
     if (O.isHost) {
       const p = H.pause;
-      if (p && p.who === 'guest') return red(`친구가 나가 있어서 멈췄어요 · ${mmss(Date.now() - p.since)} / 5:00 (5분이 지나면 친구는 자동으로 폴드·체크)`);
-      if (v && v.gone) return red('친구가 5분 넘게 나가 있어서 친구 차례는 자동으로 진행해요');
+      if (p && p.who === 'guest') return red(`친구가 나가 있어서 멈췄어요 · ${mmss(Date.now() - p.since)} / 5:00 (5분이 지나면 친구는 탈락해요)`);
+      if (v && v.gone) return red('친구가 5분 넘게 나가 있어서 이번 핸드가 끝나면 탈락해요');
       return '';
     }
     const r = Gs.room; if (!r) return '';
-    if (stale() || r.away) return red(`방장이 나가 있어서 멈췄어요 · ${mmss(Date.now() - (r.beat || Date.now()))}째 기다리는 중. 방장이 돌아오면 이어서 해요`);
+    if ((stale() || r.away) && !(v && v.seats && v.seats[HOST].out)) return red(`방장이 나가 있어서 멈췄어요 · ${mmss(Date.now() - (r.beat || Date.now()))}째 기다리는 중. 5분 안에 안 돌아오면 방장은 탈락해요`);
     return '';
   }
   function renderEnd(v) {
@@ -3755,7 +3781,7 @@ const OL = (() => {
     const v = viewNow();
     if (!v || !v.hand) return renderLobby();
     if ((O.isHost ? H.room.phase : Gs.room && Gs.room.phase) === 'end') return renderEnd(v);
-    return renderGame(v);
+    return renderGame(v) + (!O.leaveAsk ? '' : `<div class="ov" data-oa="leaveno"><div class="panel" role="dialog" aria-label="나가기 확인" onclick="event.stopPropagation()"><h2>게임을 나갈까요?</h2><div class="note" style="text-align:left;font-size:14px">나가 있는 동안 게임이 멈춰요. <b>5분 안에 돌아오지 않으면 탈락</b>해요. 시작 화면의 "온라인 게임으로 돌아가기"로 돌아올 수 있어요.</div><div class="row"><button class="btn call" data-oa="leaveno">계속하기</button><button class="btn raise" data-oa="leaveyes">나가기</button></div></div></div>`);
   }
   // ── 복기: 내 결정마다 AI 대전과 같은 채점(각자 휴대폰에서, 내 패만 앎) ──
   const logLine = (log) => (log || []).map((e) => ({ who: who(e.seat), street: e.street || 'preflop', seat: e.seat, type: e.type,
@@ -3811,6 +3837,11 @@ const OL = (() => {
       else if (a === 'rank') { O.rankOpen = true; rkOpened(); draw(); const r = document.querySelector('.rkrow.on'); if (r) r.scrollIntoView({ block: 'center' }); }
       else if (a === 'rconfirm') act({ type: 'raise', to: O.raise.to });
       else if (a === 'review' || a === 'analysis') openReview(a);
+      else if (a === 'leaveask') { O.leaveAsk = true; draw(); }
+      else if (a === 'leaveno') { O.leaveAsk = false; draw(); }
+      else if (a === 'leaveyes') { O.leaveAsk = false; O.raise = null; O.left = true;
+        if (O.isHost) { H.hostLeft = true; H.room.away = true; updatePause(); publish(); } else ref(reqP()).update({ away: true }).catch(() => {});
+        S.screen = 'start'; appRender(); }
       else if (a === 'rebuy') { if (O.isHost) rebuy(HOST); else { const u = ((Gs.view && Gs.view.rb) || [])[GUEST] || 0; ref(reqP()).update({ rebuy: { g: Gs.view && Gs.view.gid, n: u + 1 } }); O.rbSent = true; } draw(); }
     }));
     const vt = root.querySelector('#ovt');
@@ -3821,20 +3852,25 @@ const OL = (() => {
         vt.querySelector('i').style.height = p + '%'; vt.querySelector('b').style.bottom = p + '%'; vt.querySelector('em').textContent = x === mx ? '올인' : n(x);
         const cf = document.getElementById('ocf'); if (cf) cf.textContent = rLabel(L, v.hand);
       };
-      stepDrag(vt, () => [rMin(L), L.maxRaiseTo], () => O.raise.to, set, () => { O.dragging = true; }, () => { O.dragging = false; });
+      stepDrag(vt, () => [rMin(L), L.maxRaiseTo], () => O.raise.to, set, () => { O.dragging = true; }, () => { O.dragging = false; }, () => Math.max(100, Math.round(v.hand.bb / 200) * 100));
     }
   }
   // 방장이 다른 앱으로 나가면(폰이 계산을 멈춤) 친구에게 알림
   document.addEventListener('visibilitychange', () => {
-    if (O.isHost && H.room && H.room.phase === 'play') { H.room.away = document.hidden; H.hostAway = document.hidden; updatePause(); publish(); }
-    else if (!O.isHost && O.code && net && (O.phase === 'play' || O.phase === 'lobby')) ref(reqP()).update({ away: document.hidden, beat: Date.now() }).catch(() => {});
+    if (O.isHost && H.room && H.room.phase === 'play') { H.room.away = document.hidden || !!H.hostLeft; H.hostAway = document.hidden; updatePause(); publish(); }
+    else if (!O.isHost && O.code && net && (O.phase === 'play' || O.phase === 'lobby')) ref(reqP()).update({ away: document.hidden || !!O.left, beat: Date.now() }).catch(() => {});
   });
   window.addEventListener('pagehide', () => { if (!O.isHost && O.code && net) ref(reqP()).update({ away: true }).catch(() => {}); });
   // 친구: 내 행동을 보낸 뒤 방장 쪽에서 반영돼 돌아오기까지 걸린 시간(반응 속도)
   const Lat = { sentAt: 0, sentSeq: -1, last: null };
   // 방장 화면의 남은 시간 표시 갱신
   setInterval(() => { if (S.screen === 'online' && O.isHost && H.st && !O.raise) draw(); }, 1000);
-  return { html: olHtml, bind, resume, liveInfo: () => { const L0 = liveGet(); return L0 ? { code: L0.code, role: L0.role } : null; }, _O: O, _H: H, _G: Gs };
+  function back() { // 나갔다가 돌아오기
+    O.left = false; S.screen = 'online';
+    if (O.isHost) { H.hostLeft = false; if (H.room) H.room.away = document.hidden; updatePause(); publish(); } else ref(reqP()).update({ away: false, beat: Date.now() }).catch(() => {});
+    appRender();
+  }
+  return { html: olHtml, bind, resume, back, leftInfo: () => (O.left && (O.phase === 'play' || O.phase === 'end') ? { code: O.code } : null), liveInfo: () => { const L0 = liveGet(); return L0 ? { code: L0.code, role: L0.role } : null; }, _O: O, _H: H, _G: Gs };
 })();
 
 render();
