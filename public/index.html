@@ -122,7 +122,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-15T14:58";
+window.__APPV="2026-12-15T15:01";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2460,6 +2460,7 @@ function myEquity() {
 }
 function act(a) {
   const h = S.st.hand;
+  const snap = (() => { try { const x = AI.__sanitize(S.st, ME); delete x.hand.deck; return { st: x, last: { ...S.last }, np: S.np }; } catch (e) { return null; } })(); // 내 실수 문제용
   const p = S.pending || analyze(); S.pending = null; S.tok++;
   // 채점: 모든 선택지의 기대 이득과 비교(AI 패는 보지 않음)
   // 카드 깔리기 전: 정석 범위 상대와 시뮬레이션 채점(뒤에서 조금씩 계산, 핸드가 끝나면 마무리)
@@ -2467,7 +2468,7 @@ function act(a) {
     const job = SG.createJob(S.st, ME, a, { n: 400, seed: (Math.random() * 1e9) | 0 });
     const d = { ...p, mine: a, mineText: actText(a, h, ME), grade: null, rec: null, recText: '', same: null, hand: S.st.handNo,
       mineRisk: a.type === 'raise' ? breakEven(a.to, p) : null, recRisk: null, optsText: '', why: '시뮬레이션 계산 중이에요.',
-      sim: job, simTexts: job.cands.map((c) => actText(c, h, ME)), cfrRef: cfrRef(a) };
+      sim: job, simTexts: job.cands.map((c) => actText(c, h, ME)), cfrRef: cfrRef(a), snap };
     if (!simTimer) simTimer = setInterval(simTick, 40);
     S.review.push(d); S.cur.line.push({ who: '나', street: h.street, text: d.mineText, d });
     S.last[ME] = actText(a, h, ME); S.raise = null; S.eq = null;
@@ -2480,6 +2481,7 @@ function act(a) {
       hand: S.st.handNo, mineRisk: a.type === 'raise' ? breakEven(a.to, p) : null, recRisk: g.best.type === 'raise' ? breakEven(g.best.to, p) : null,
       optsText: g.opts.map((o) => `${actText(o.a, h, ME)} ${o.ev >= 0 ? '+' : ''}${n(o.ev)}`).join(' · ') };
     d.why = g.multi ? `${p.opps.length}명이 남아 있어요. 사람이 많을수록 이기려면 더 강한 패가 필요해요. ` + reason(d) : reason(d);
+    d.snap = snap; QZ.saveMistake(d);
   } else { // 3명 이상 남은 상황: 승률만 기록
     d = { ...p, mine: a, mineText: actText(a, h, ME), grade: null, rec: null, recText: '', same: null, hand: S.st.handNo, mineRisk: a.type === 'raise' ? breakEven(a.to, p) : null, recRisk: null, optsText: '',
       why: `카드 깔리기 전에 ${p.opps.length}명이 남아 있는 상황이라 등급은 매기지 않았어요. 사람이 많을수록 이기려면 더 강한 패가 필요해요(이 순간 내 승률 ${Math.round(p.eq.e * 100)}%).` };
@@ -2520,6 +2522,7 @@ function applySim(d) {
   d.recRisk = g.best.type === 'raise' ? breakEven(g.best.to, d) : null;
   d.optsText = g.opts.map((o, i) => `${d.simTexts[i]} ${o.ev >= 0 ? '+' : ''}${n(o.ev)}`).join(' · ');
   const who = d.opps && d.opps.length >= 2 ? `${d.opps.length}명이 남은 ` : '';
+  QZ.saveMistake(d);
   d.why = `${who}이 순간을 정석 범위로 치는 상대들과 ${g.n}번 시뮬레이션했어요(상대 패는 지금까지 행동에 맞게 무작위로 뽑고, 바닥 카드가 깔린 뒤는 승률과 자리로 계산). ` +
     (g.limpFirst ? '정석에서는 맨 처음 들어갈 때 그냥 콜(림프)하지 않고 레이즈 또는 폴드해요. ' : '') +
     `평균으로 가장 칩이 많이 남는 선택은 ${d.recText}${josaYe(d.recText)}. ` + reason(d) + (d.cfrRef ? ' ' + d.cfrRef : '');
@@ -2965,15 +2968,53 @@ const FB = (() => {
 // ── 문제 풀기: 쉽게·보통·어렵게 중 고르고 10문제 한 세트 ──
 // 문제 파일: quiz/easy.json, quiz/mid.json, quiz/hard.json (AI끼리 친 판에서 뽑고, 두 번 계산해서 정답이 같은 것만)
 const QZ = (() => {
-  const DIFF = { easy: '쉽게', mid: '보통', hard: '어렵게' }, SET = 10;
+  const DIFF = { easy: '쉽게', mid: '보통', hard: '어렵게', mine: '내 실수' }, SET = 10;
   const Q = { phase: 'menu', diff: 'mid', list: null, i: 0, pick: null, score: 0, err: '', bak: null, hist: null };
   const cache = {};
   const KEY = 'hg-quiz';
   const loadLocal = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } };
   const saveLocal = (o) => { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} };
+  // ── 내 실수 문제: 게임에서 '실수·악수' 등급을 받은 순간을 저장(이 휴대폰 + 로그인했으면 계정) ──
+  const MK = 'hg-mist', MMAX = 200;
+  const mGet = () => { try { return JSON.parse(localStorage.getItem(MK) || '[]'); } catch (e) { return []; } };
+  const mPut = (L) => { for (let k = Math.min(L.length, MMAX); k >= 0; k -= 20) { try { localStorage.setItem(MK, JSON.stringify(L.slice(0, k))); return; } catch (e) {} } };
+  function saveMistake(d) {
+    try {
+      if (!d || !d.grade || d.grade.cat < 3 || !d.snap || !d.grade.opts) return;
+      const st = d.snap.st, h = st.hand, canCheck = h.currentBet - h.players[0].bet <= 0;
+      const g = {};
+      for (const o of d.grade.opts) { const k = o.a.type === 'fold' ? 'fold' : o.a.type === 'raise' ? 'raise' : 'call'; if (k === 'fold' && canCheck) continue; if (!g[k] || o.ev > g[k].ev) g[k] = { k, a: o.a, ev: Math.round(o.ev) }; }
+      const opts = Object.values(g); if (opts.length < 2) return;
+      const best = opts.slice().sort((a, b) => b.ev - a.ev)[0].k;
+      const mine = d.mine.type === 'fold' ? 'fold' : d.mine.type === 'raise' ? 'raise' : 'call';
+      if (best === mine) return; // 크기만 다른 실수는 문제로 만들기 어려움
+      const q = { id: 'm' + Date.now() + Math.floor(Math.random() * 1000), np: d.snap.np, diff: 'mine', street: h.street, st, last: d.snap.last, opts, best, mine, t: Date.now(), ok: 0 };
+      const L = mGet(); L.unshift(q); mPut(L); syncUp();
+    } catch (e) {}
+  }
+  let syncing = false;
+  async function syncUp() { // 계정에 올리기(로그인 돼 있을 때만, 로그인 창은 안 띄움)
+    if (syncing || typeof FB === 'undefined' || !FB.uid()) return; syncing = true;
+    try { await FB.db.doc('data/users/' + FB.uid() + '/mist').set({ z: JSON.stringify(mGet().slice(0, MMAX)) }); } catch (e) {} syncing = false;
+  }
+  async function syncDown() { // 계정에서 받아 합치기(다른 휴대폰에서 생긴 실수도)
+    try {
+      if (typeof FB === 'undefined' || !FB.uid()) return;
+      const sn = await FB.db.doc('data/users/' + FB.uid() + '/mist').get(); if (!sn.exists) return;
+      const R = JSON.parse(sn.data().z || '[]'), L = mGet(), ids = new Set(L.map((x) => x.id));
+      const all = [...L, ...R.filter((x) => !ids.has(x.id))].sort((a, b) => b.t - a.t);
+      mPut(all);
+    } catch (e) {}
+  }
   let idx = null;
   async function getJSON(u) { const r = await fetch(u); if (!r.ok) throw new Error('문제 파일을 못 불러왔어요 (' + r.status + ')'); return r.json(); }
   async function getSet(diff) {
+    if (diff === 'mine') { // 아직 두 번 맞히지 않은 내 실수부터, 오래된 순서 섞어서
+      await syncDown();
+      const L = mGet().filter((q) => (q.ok || 0) < 2); if (!L.length) throw new Error('아직 저장된 내 실수가 없어요. AI 대전에서 실수·악수 등급을 받은 장면이 여기에 쌓여요(두 번 맞히면 빠져요).');
+      for (let k = L.length - 1; k > 0; k--) { const j = Math.floor(Math.random() * (k + 1)); [L[k], L[j]] = [L[j], L[k]]; }
+      return L.slice(0, SET);
+    }
     if (!idx) idx = await getJSON('quiz/index.json?t=' + Date.now());
     const nC = idx[diff] || 0; if (!nC) throw new Error('이 난이도 문제가 아직 없어요');
     const loc = loadLocal(), seen = new Set(loc.seen || []);
@@ -3011,6 +3052,7 @@ const QZ = (() => {
     if (Q.pick) return;
     const q = Q.list[Q.i];
     Q.pick = k; Q.picks.push(k); if (k === q.best) Q.score++;
+    if (q.diff === 'mine') { const L = mGet(), x = L.find((y) => y.id === q.id); if (x) { x.ok = k === q.best ? (x.ok || 0) + 1 : 0; mPut(L); syncUp(); } }
     render();
   }
   function next() {
@@ -3054,7 +3096,7 @@ const QZ = (() => {
     const hint = [];
     if (S.np) hint.push('내 시작 패: 상위 ' + handTop(h.players[ME].cards) + '%');
     if (toCall > 0) hint.push('콜에 필요한 이길 확률 ' + need + '% (콜 ' + n(toCall) + ' / 팟 ' + n(pot) + ')');
-    return `<div class="qres ${ok ? 'ok' : 'no'}"><b>${ok ? '정답!' : '아쉬워요'}</b> 정답은 <b>${actName(best, L)}</b>
+    return `<div class="qres ${ok ? 'ok' : 'no'}"><b>${ok ? '정답!' : '아쉬워요'}</b> 정답은 <b>${actName(best, L)}</b>${q.mine ? `<div class="qhint" style="margin-top:2px">그때 실제로 한 선택: ${({ fold: '폴드', call: L && L.canCheck ? '체크' : '콜', raise: '레이즈' })[q.mine]}</div>` : ''}
       <div class="qtbl">${rows}</div>
       <div class="qhint">${hint.join(' · ')}<br>'평균 ~칩 손해'는 같은 상황을 아주 많이 했을 때 가장 좋은 선택보다 평균적으로 잃는 칩이에요.</div></div>
       <div class="row"><button class="btn fold" data-qa="quit">그만하기</button><button class="btn raise" data-qa="next">${Q.i + 1 >= Q.list.length ? '결과 보기' : '다음 문제'}</button></div>`;
@@ -3068,8 +3110,8 @@ const QZ = (() => {
       ${done ? `<div class="qscore"><b>${Q.score}</b> / ${Q.list.length} 맞힘</div>` : ''}
       ${Q.phase === 'loading' ? '<div class="note">문제 불러오는 중…</div>' : ''}
       <h2>난이도</h2>
-      <div class="seg">${Object.entries(DIFF).map(([k, t]) => `<button data-qd="${k}" aria-pressed="${Q.diff === k}">${t}</button>`).join('')}</div>
-      <div class="desc">쉽게: 정답과 다른 선택의 차이가 큼 · 어렵게: 차이가 작아서 헷갈림</div>
+      <div class="seg">${Object.entries(DIFF).map(([k, t]) => `<button data-qd="${k}" aria-pressed="${Q.diff === k}">${k === 'mine' ? t + ' ' + mGet().filter((q) => (q.ok || 0) < 2).length : t}</button>`).join('')}</div>
+      <div class="desc">${Q.diff === 'mine' ? '내 실수: AI 대전에서 실수·악수 등급을 받은 장면 다시 풀기(두 번 맞히면 빠져요)' : '쉽게: 정답과 다른 선택의 차이가 큼 · 어렵게: 차이가 작아서 헷갈림'}</div>
       <button class="btn raise" data-qa="go">${done ? '한 세트 더' : '시작'}</button>
       ${hist.length ? `<h2>최근 점수</h2>${hist.map((x) => `<div class="qrow"><span>${fmt(x.t)} · ${DIFF[x.diff]}</span><b>${x.score} / ${x.of}</b></div>`).join('')}` : ''}
       <button class="btn fold" data-qa="quit">처음으로</button></div>`;
@@ -3085,7 +3127,7 @@ const QZ = (() => {
       else answer(a);
     }));
   }
-  return { Q, start, menu, top, controls, bindQ, open: () => { Q.phase = 'menu'; Q.err = ''; S.screen = 'quiz'; render(); }, playing: () => S.screen === 'quiz' && (Q.phase === 'play') };
+  return { saveMistake, Q, start, menu, top, controls, bindQ, open: () => { Q.phase = 'menu'; Q.err = ''; S.screen = 'quiz'; render(); }, playing: () => S.screen === 'quiz' && (Q.phase === 'play') };
 })();
 
 // ── 소리(클레이 칩 세트 B) · 배경음악(칠아웃 2) · 칩 그림(세라믹 프린트 2) ──
