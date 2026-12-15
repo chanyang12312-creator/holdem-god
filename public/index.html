@@ -2541,7 +2541,7 @@ function raiseBar(L, inRow) {
 }
 // 칩 막대: 손가락을 일정 거리(STEP_PX) 움직일 때마다 100씩, 바뀔 때마다 짧은 진동(툭툭)
 // 한 칸 = 빅블라인드의 절반(최소 100). 천천히 끌면 1칸, 보통 속도면 5칸, 빠르면 10칸씩
-const STEP_PX = 4;
+const STEP_PX = 3;
 function stepDrag(vt, range, cur, apply, onDown, onUp, base = () => 100) {
   let yl = 0, acc = 0, tl = 0, last = 0;
   vt.onpointerdown = (e) => { vt.setPointerCapture(e.pointerId); yl = e.clientY; tl = e.timeStamp || Date.now(); acc = 0; last = cur(); if (onDown) onDown(); e.preventDefault(); };
@@ -2549,7 +2549,7 @@ function stepDrag(vt, range, cur, apply, onDown, onUp, base = () => 100) {
     if (!vt.hasPointerCapture(e.pointerId)) return;
     const [mn, mx] = range(), now = e.timeStamp || Date.now(), dy = yl - e.clientY, dt = Math.max(1, now - tl);
     yl = e.clientY; tl = now; acc += dy;
-    const b = base(), sp = Math.abs(dy) / dt, unit = sp > 0.9 ? b * 50 : sp > 0.35 ? b * 10 : b;
+    const b = base(), sp = Math.abs(dy) / dt, unit = sp > 0.9 ? b * 50 : sp > 0.35 ? b * 10 : sp > 0.15 ? b * 2 : b;
     const k = acc > 0 ? Math.floor(acc / STEP_PX) : Math.ceil(acc / STEP_PX); if (!k) return;
     acc -= k * STEP_PX;
     let v = Math.round((last + k * unit) / 100) * 100;
