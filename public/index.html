@@ -122,6 +122,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 </style>
 <div class="app" id="app"></div>
 <script>
+window.__APPV="2026-12-15T14:58";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -3361,7 +3362,7 @@ const OL = (() => {
     O.code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[Math.floor(Math.random() * 32)]).join('');
     O.isHost = true; O.phase = 'lobby';
     const hostPub = await genKeys(); H.keysJ = await exportKeys(); H.gPub = null; H.pause = null; H.gAwaySince = 0; H.hostAway = false;
-    H.room = { v: 1, host: net.uid, guest: null, set: O.set, phase: 'lobby', readyH: false, readyG: false, hostPub, pub: null, enc: null, seq: 0, beat: Date.now() };
+    H.room = { v: 1, appV: window.__APPV || '', host: net.uid, guest: null, set: O.set, phase: 'lobby', readyH: false, readyG: false, hostPub, pub: null, enc: null, seq: 0, beat: Date.now() };
     try { await ref(roomP()).set(H.room); } catch (e) { O.err = net.live ? '방을 만들 수 없어요: ' + (e && e.message || e) : '방을 만들 수 없어요: 이 페이지에 쓸 권한이 없어요. 페이지 주인이거나, 주인이 내 이메일을 "편집자"로 초대해야 해요.'; O.phase = 'menu'; return draw(); }
     listen(reqP(), onReq);
     await openCh(null, (d) => { if (d && H.room.phase === 'play' && d.seq === H.seq && d.seq !== H.gSeq) { H.gSeq = d.seq; humanAct(GUEST, d.a); } });
@@ -3511,6 +3512,7 @@ const OL = (() => {
     const r = snap.data();
     if (r.guest && r.guest !== net.uid) { O.err = '이미 다른 친구가 들어간 방이에요.'; return draw(); }
     const pub = await genKeys(); await derive(r.hostPub);
+    if ((r.appV || '') !== (window.__APPV || '')) { O.err = '방장과 게임 버전이 달라요. 둘 다 사이트를 새로고침(화면을 아래로 당기기)한 뒤 방장이 방을 다시 만들어 주세요.'; return draw(); }
     O.set = r.set; setNP(r.set.np); O.phase = 'lobby';
     try { await ref(reqP()).set({ uid: net.uid, pub, ready: false, act: null, beat: Date.now(), away: false }); }
     catch (e) { O.err = net.live ? '방에 들어갈 수 없어요: ' + (e && e.message || e) : '방에 들어갈 권한이 없어요. 방장이 공유 메뉴에서 내 이메일을 "편집자"로 초대해야 들어올 수 있어요.'; O.phase = 'menu'; return draw(); }
