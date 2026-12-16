@@ -14,7 +14,7 @@
    - `quitask`, `leaveask`(나가기 확인, 5분 지나면 탈락)
    - `data-oa="rebuy"`(온라인 리바인), `function resave`(온라인 복기)
    - `realDecide`(실전파 봇), 문제 3기준 탭(`evS`·`evR`)
-   - `saveMistake`(내 실수 문제), `appV`(버전 확인), 온라인 10인(`setNP`)
+   - `saveMistake`(내 실수 문제), `appV`(버전 확인), 온라인 10인(`setNP`, `pos10`)
 3. 문제 묶음 `public/quiz/`는 정리한 3,524개(쉽게 718·보통 1,666·어렵게 1,140)가 기준입니다. 바꾸려면 사용자에게 먼저 물어보세요.
 
 ## 사용자 관련
