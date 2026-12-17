@@ -142,7 +142,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-16T22:10";
+window.__APPV="2026-12-18T01:30";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -748,6 +748,33 @@ function cfrTable(effBB = 100) {
   return CFRT[want] || (want === 50 ? cfrTable(100) : null);
 }
 function decide(stFull, me, level = 'god', mem = null, rng = Math.random) {
+  const d = decideBase(stFull, me, level, mem, rng), lv = LEVELS[level];
+  if (!lv || !lv.bluffM || stFull.seats.length <= 2) return d;
+  return bluffOverlay(stFull, me, lv, d, mem, rng);
+}
+// 허세 모드(6인판에서 둘만 남은 판): 원래 결정이 체크/콜/폴드인데 약한 패면 일정 확률로 허세
+function bluffOverlay(stFull, me, lv, d, mem, rng) {
+  const st = sanitize(stFull, me), h = st.hand;
+  if (h.street === 'preflop') return d;
+  const opps = liveOpps(h, me); if (opps.length !== 1) return d;
+  const L = require('./game').legalActions(st); if (!L.canRaise) return d;
+  const opp = opps[0], mine = h.players[me].cards, B = lv.bluffM, ty = d.action.type;
+  const pot = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0);
+  const to = (x) => ({ type: 'raise', to: Math.max(L.minRaiseTo, Math.min(L.maxRaiseTo, Math.round(x / 10) * 10)) });
+  const dr = drawOf(mine, h.board), sc = scareCard(h.board);
+  if (ty === 'check' || ((ty === 'call' || ty === 'fold') && L.toCall > 0)) {
+    const w = oppRange(st, me, lv, memFor(mem, opp), opp), eq = equity(mine, h.board, w, 300, rng);
+    if (ty === 'check' && eq < 0.4) {
+      const ip = h.log.some((e) => e.seat === opp && (e.street || 'preflop') === h.street && e.type === 'check');
+      const pr = B.p * (ip ? 1.3 : 0.8) * (sc ? 1.6 : 1) * (dr ? 1.4 : 1);
+      if (rng() < Math.min(0.9, pr)) return { ...d, action: to(h.players[me].bet + pot * (h.street === 'river' ? (B.rs || 0.75) : (B.fs || 0.6))), info: { ...(d.info || {}), bluff: true } };
+    } else if (ty !== 'check' && eq < 0.45 && h.street !== 'river' && (dr || sc) && st.seats[me].stack > L.toCall * 4) {
+      if (rng() < Math.min(0.6, B.p * (B.rr || 0.5) * (dr ? 1.5 : 1))) return { ...d, action: to(h.currentBet * 3), info: { ...(d.info || {}), bluff: true } };
+    }
+  }
+  return d;
+}
+function decideBase(stFull, me, level = 'god', mem = null, rng = Math.random) {
   const st = sanitize(stFull, me);
   const lv = LEVELS[level];
   const h = st.hand, L = require('./game').legalActions(st);
@@ -809,7 +836,33 @@ function decide(stFull, me, level = 'god', mem = null, rng = Math.random) {
       }
     }
   }
-  if (lv.cfr && !shortNash && devi !== 'station' && devi !== 'aggro' && effBB >= (lv.cfrMin || 0) && effBB <= (lv.cfrMax || 1e9)) { const T = lv.cfrFile ? (CFRT[lv.cfrFile] || (CFRT[lv.cfrFile] = require(lv.cfrFile))) : cfrTable(effBB); if (T) { const r = require('./cfr').decide(st, me, L, T, rng, { turn: !!lv.tsolve }); if (r) return { action: r.action, think, info: { cfr: r.probs } }; } }
+  let safe = null; // 안전한 상대 맞춤: 학습표는 그대로 쓰고, 습관이 아주 뚜렷할 때만 결과를 살짝 고침
+  if (lv.safeX && mem && mem.hands >= 3) {
+    const rt = (x, n, k) => (n >= k && mem.hands >= 8 ? x / n : null);
+    const jamP = ((mem.pfJam || 0) + 0.08) / (mem.hands + 4); // 올인 빈도(앞선 판이 적으면 보수적으로)
+    const foldR = rt(mem.foldedToBet, mem.facedBet, 6), betR = rt(mem.bets, mem.betOpp, 6), raiseR = rt(mem.raisesPost, mem.faceBetPost, 5);
+    if (jamP >= 0.2) safe = 'jam';
+    else if (foldR !== null && foldR <= 0.2) safe = 'station';
+    else if ((betR !== null && betR >= 0.65) || (raiseR !== null && raiseR >= 0.35)) safe = 'aggro';
+    if (safe === 'jam' && h.street === 'preflop' && L.toCall > 0) {
+      const lastR = [...h.log].reverse().find((e) => e.seat === opp && e.type === 'raise');
+      if (lastR && st.seats[opp].stack === 0) {
+        const width = Math.min(1, Math.max(0.08, jamP * 2));
+        const wj = new Float64Array(1326); for (let i = 0; i < 1326; i++) wj[i] = w[i] * (CLASS_PCT[COMBO_CLASS[i]] >= 1 - width ? 1 : 0.05);
+        const eq = preflopEquity(classOf(mine[0], mine[1]), wj), need = L.toCall / (pot + L.toCall);
+        return out(eq >= need ? { type: 'call' } : { type: 'fold' }, { street: 'preflop', equity: eq, exploit: 'jam' });
+      }
+    }
+  }
+  if (lv.cfr && !shortNash && devi !== 'station' && devi !== 'aggro' && effBB >= (lv.cfrMin || 0) && effBB <= (lv.cfrMax || 1e9)) { const T = lv.cfrFile ? (CFRT[lv.cfrFile] || (CFRT[lv.cfrFile] = require(lv.cfrFile))) : cfrTable(effBB); if (T) { const r = require('./cfr').decide(st, me, L, T, rng, { turn: !!lv.tsolve });
+    if (r && safe && h.street !== 'preflop' && (safe === 'station' || safe === 'aggro')) {
+      const eq = equity(mine, h.board, w, 500, rng), need = L.toCall > 0 ? L.toCall / (pot + L.toCall) : 0, ty = r.action.type;
+      if (safe === 'station') {
+        if (ty === 'raise' && eq < (lv.safeX.bluffEq || 0.55)) return { action: L.canCheck ? { type: 'check' } : eq >= need ? { type: 'call' } : { type: 'fold' }, think, info: { cfr: r.probs, exploit: 'station' } }; // 안 접는 상대에겐 허세 안 함
+        if (ty === 'check' && L.canRaise && eq >= (lv.safeX.valEq || 0.72)) return { action: raiseTo(pot * 0.66) || r.action, think, info: { cfr: r.probs, exploit: 'station' } }; // 강하면 더 받아냄
+      } else if (ty === 'fold' && L.toCall > 0 && eq >= need + (lv.safeX.callM || 0.03)) return { action: { type: 'call' }, think, info: { cfr: r.probs, exploit: 'aggro' } }; // 너무 자주 베팅하는 상대: 이길 확률이 되면 받아줌
+    }
+    if (r) return { action: r.action, think, info: { cfr: r.probs } }; } }
   if (lv.rsMulti && h.street === 'river' && h.players.filter(Boolean).length > 2) { // 여러 명 판에서 리버에 둘만 남음: 실시간 계산
     try { const wMe = oppRange(st, opp, lv, newMemory(), me); const r = require('./rsolve').decideRanges(st, me, opp, L, wMe, w, COMBOS, rng); if (r) return { action: r.action, think, info: { river: r.probs } }; } catch (e) { /* 계산 실패 시 원래 방식 */ }
   }
@@ -1155,6 +1208,24 @@ function multiEquity(mine, board, ranges, samples, rng) {
   }
   return n ? win / n : 0;
 }
+// 허세 모드용: 무서운 카드(방금 깔린 카드가 A·K, 같은 무늬 3장째, 스트레이트 4장 연결)와 드로우(플러시 4장·양쪽 스트레이트) 판단
+function scareCard(board) {
+  if (board.length < 4) return false;
+  const c = board[board.length - 1], r = c >> 2, su = c & 3;
+  if (r >= 11) return true;
+  if (board.filter((x) => (x & 3) === su).length === 3) return true;
+  const rs = [...new Set(board.map((x) => x >> 2))].sort((a, b) => a - b);
+  for (let i = 0; i + 3 < rs.length; i++) if (rs[i + 3] - rs[i] <= 4) return true;
+  return false;
+}
+function drawOf(mine, board) {
+  if (board.length >= 5) return 0;
+  const all = [...mine, ...board];
+  for (let su = 0; su < 4; su++) if (all.filter((x) => (x & 3) === su).length === 4 && mine.some((x) => (x & 3) === su)) return 2;
+  const rs = new Set(all.map((x) => x >> 2)); if (rs.has(12)) rs.add(-1);
+  for (let lo = -1; lo <= 9; lo++) { let k = 0; for (let j = 0; j < 4; j++) if (rs.has(lo + j)) k++; if (k === 4 && lo >= 0 && lo + 4 <= 12 && mine.some((x) => (x >> 2) >= lo && (x >> 2) <= lo + 3)) return 1; }
+  return 0;
+}
 function decideMulti(st, me, lv, memAll, rng, L, opps) {
   const h = st.hand, mine = h.players[me].cards, toCall = L.toCall;
   const pot = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0);
@@ -1223,6 +1294,11 @@ function decideMulti(st, me, lv, memAll, rng, L, opps) {
       if (st.seats[me].stack <= pot * 1.2) return out(raiseTo(L.maxRaiseTo), info);
       return out(raiseTo(h.players[me].bet + pot * (lv.mBetF || 0.6)), info);
     }
+    if (lv.bluffM && r < 0.8 && L.canRaise) { // 허세 모드: 약한 패로 베팅(통하기 쉬운 장면일수록 자주)
+      const B = lv.bluffM, dr = drawOf(mine, h.board), sc = scareCard(h.board);
+      let pr = B.p * (n === 1 ? 1.5 : n === 2 ? 1 : 0.35) * (behind === 0 ? 1.3 : 0.8) * (sc ? 1.6 : 1) * (dr ? 1.4 : 1) * (h.street === 'river' && !dr ? 1.1 : 1);
+      if (rng() < Math.min(0.9, pr)) return out(raiseTo(h.players[me].bet + pot * (h.street === 'river' ? (B.rs || 0.75) : (B.fs || 0.6))), { ...info, bluff: true });
+    }
     if (lv.read && n === 2 && E < 0.18 && behind === 0 && rng() < 0.06 * lv.bluff) return out(raiseTo(pot * 0.5), info);
     if (lv.mCbet && n === 2 && h.street === 'flop') { // 프리플랍에서 마지막으로 올린 사람이면 작은 컨티뉴 벳
       const lastPre = [...h.log].reverse().find((e) => e.type === 'raise' && (e.street || 'preflop') === 'preflop');
@@ -1231,6 +1307,10 @@ function decideMulti(st, me, lv, memAll, rng, L, opps) {
     return out({ type: 'check' }, info);
   }
   const required = toCall / (pot + toCall);
+  if (lv.bluffM && L.canRaise && n === 1 && r < 0.9 && h.street !== 'river' && st.seats[me].stack > toCall * 4) { // 허세 레이즈: 1:1로 남았을 때 드로우·무서운 카드 위주
+    const B = lv.bluffM, dr = drawOf(mine, h.board), sc = scareCard(h.board);
+    if ((dr || sc) && rng() < Math.min(0.6, B.p * (B.rr || 0.5) * (dr ? 1.5 : 1))) return out(raiseTo(h.currentBet * 3), { ...info, bluff: true });
+  }
   if (L.canRaise && r >= (lv.mRaiseR || 2.0) + noise()) return out(raiseTo(st.seats[me].stack <= pot * 1.2 ? L.maxRaiseTo : h.currentBet * 3), info);
   if (E >= required * (1 + (lv.mBehind !== undefined ? lv.mBehind : 0.15) * behind)) return out({ type: 'call' }, info);
   return out({ type: 'fold' }, info);
@@ -1374,6 +1454,10 @@ LEVELS.godJ = { ...LEVELS.god, jamCap: true }; // 깊은 올인 받기 좁힘(�
 if (typeof process !== 'undefined' && process.env && process.env.CAND) LEVELS.cand = { ...LEVELS.god, ...JSON.parse(process.env.CAND) }; // 6인 후보 시험용
 LEVELS.godTS = { ...LEVELS.god, tsolve: true }; // 턴 실시간 계산 시험용
 LEVELS.godE = { ...LEVELS.god, cfr: false };
+LEVELS.bluffer = { ...LEVELS.god, bluffM: { p: 1.6, rr: 0.6 } }; // 블러퍼(6인): 허세 약 3배, 초고수보다 약함(6인 1등 37.5%)
+LEVELS.godBL = { ...LEVELS.god, bluffM: (typeof process !== 'undefined' && process.env && process.env.BLUFFM) ? JSON.parse(process.env.BLUFFM) : { p: 0.35 } }; // 블러핑 초고수(6인)
+LEVELS.godS = { ...LEVELS.god, safeX: {} }; // 안전한 상대 맞춤(시험)
+if (typeof process !== 'undefined' && process.env && process.env.SAFEX) LEVELS.godS = { ...LEVELS.god, safeX: JSON.parse(process.env.SAFEX) };
 LEVELS.godH = { ...LEVELS.god, hybrid: true }; // 상대 맞춤(시험) // 학습표 없이(상대 맞춤 계산만) 시험용
 if (typeof process !== 'undefined' && process.env && process.env.CFR_OLD) LEVELS.godOld = { ...LEVELS.god, cfrFile: process.env.CFR_OLD }; // 예전 학습표 맞대결 시험용
 if (typeof process !== 'undefined' && process.env && process.env.CFR_NEW) LEVELS.godNew = { ...LEVELS.god, cfrFile: process.env.CFR_NEW }; // 새 학습표 맞대결 시험용
@@ -2459,7 +2543,7 @@ __m["./fbconfig.json"]=function(module,exports){module.exports={"apiKey":"AIzaSy
 {
 const G = require('./game'), AI = require('./ai'), E = require('./evaluator'), SG = require('./simgrade');
 const $app = document.getElementById('app');
-const LV = { mid: ['중수', '기본기는 있지만 실수가 있어요'], pro: ['고수', 'AI 행동으로 상대 패를 추정하고 블러프를 섞어요'], real: ['실전파', '사람들이 많이 쓰는 정석대로 치고, 계산은 정확하게 해요'], god: ['초고수', '스스로 학습한 전략(1:1) + 고수보다 깊은 계산'] };
+const LV = { mid: ['중수', '기본기는 있지만 실수가 있어요'], pro: ['고수', 'AI 행동으로 상대 패를 추정하고 블러프를 섞어요'], real: ['실전파', '사람들이 많이 쓰는 정석대로 치고, 계산은 정확하게 해요'], god: ['초고수', '스스로 학습한 전략(1:1) + 고수보다 깊은 계산'], bluffer: ['블러퍼', '초고수 바탕에 허세를 약 3배 쳐요(6인 전용). 실력은 초고수보다 낮아요'] };
 const ME = 0;
 const RANK6 = require('./rank6.json');
 // 시작 패가 전체 패 중 상위 몇 %인지(1:1은 1:1 승률 순, 6인은 6명 승률 순)
@@ -2468,7 +2552,7 @@ const nameOf = (i) => (i === ME ? '나' : S.np === 2 ? 'AI' : 'AI ' + i);
 const liveOpps = (h) => h.players.map((p, i) => (p && !p.folded && i !== ME ? i : -1)).filter((i) => i >= 0);
 let S = { screen: 'start', level: 'god', showEq: false, stack: 15000, per: 10, np: 2 };
 if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; } // 테스트용
-try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([10, 20, 30].includes(p.per)) S.per = p.per; if ([2, 6].includes(p.np)) S.np = p.np; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
+try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([10, 20, 30].includes(p.per)) S.per = p.per; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
 const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, stack: S.stack, per: S.per, np: S.np, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
 
 const R = '23456789TJQKA', SU = ['♣', '♦', '♥', '♠'];
@@ -2891,7 +2975,7 @@ function bind() {
   $app.querySelectorAll('[data-to]').forEach((b) => (b.onclick = () => { S.raise.hist = S.raise.hist || []; S.raise.hist.push(S.raise.to); S.raise.to = +b.dataset.to; render(); }));
   $app.querySelectorAll('[data-bp]').forEach((b) => (b.onclick = () => { const L = G.legalActions(S.st); if (!L || !S.raise) return; betApply(S.raise, L, S.st.hand, b.dataset.bp); render(); }));
   bindRaiseBar();
-  $app.querySelectorAll('[data-np]').forEach((b) => (b.onclick = () => { S.np = +b.dataset.np; save(); render(); }));
+  $app.querySelectorAll('[data-np]').forEach((b) => (b.onclick = () => { S.np = +b.dataset.np; if (S.np !== 6 && S.level === 'bluffer') S.level = 'god'; save(); render(); }));
   $app.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { S.stack = +b.dataset.st; save(); render(); }));
   $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => { S.per = +b.dataset.per; save(); render(); }));
   $app.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { S.level = b.dataset.lv; save(); render(); }));
@@ -2917,7 +3001,7 @@ function renderStart() {
     ${OL.leftInfo() ? `<button class="btn raise" data-a="olback">온라인 게임으로 돌아가기 (${esc(OL.leftInfo().code)}) · 5분 안에</button>` : ''}
     ${!OL.leftInfo() && OL.liveInfo() ? `<button class="btn raise" data-a="olresume">진행 중인 온라인 게임 이어하기 (${esc(OL.liveInfo().code)})</button>` : ''}
     <h2>난이도</h2>
-    ${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), S.level)}
+    ${seg('lv', Object.entries(LV).filter(([k]) => k !== 'bluffer' || S.np === 6).map(([k, [t]]) => [k, t]), S.level)}
     <div class="desc">${LV[S.level][1]}</div>
     <h2>인원</h2>
     ${seg('np', [[2, '1:1 (AI 1명)'], [6, '6인 (AI 5명)']], S.np)}
