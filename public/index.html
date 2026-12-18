@@ -247,6 +247,8 @@ const { evaluate, categoryName } = require('./evaluator');
 
 const DEFAULT_BLINDS = [[100, 200], [150, 300], [200, 400], [300, 600], [400, 800], [500, 1000],
   [700, 1400], [1000, 2000], [1500, 3000], [2000, 4000], [3000, 6000]];
+// 빠른 핸드(5핸드마다, 시작 칩 40,000 고정): 마지막 15000/30000에서 더 안 오름
+const FAST_BLINDS = [[100, 200], [200, 400], [300, 600], [500, 1000], [1000, 2000], [1500, 3000], [2500, 5000], [5000, 10000], ...Array(60).fill([15000, 30000])];
 
 // 표 이후 단계: 직전 단계 × 1.5, 100 단위 반올림 (SB = BB / 2)
 function blindsForLevel(level, table = DEFAULT_BLINDS) {
@@ -493,7 +495,7 @@ function publicView(st, viewer) {
   };
 }
 
-module.exports = { createTournament, startHand, legalActions, applyAction, timeoutAction, publicView, blindsForLevel, DEFAULT_BLINDS };
+module.exports = { createTournament, startHand, legalActions, applyAction, timeoutAction, publicView, blindsForLevel, DEFAULT_BLINDS, FAST_BLINDS };
 
 };
 __m["./ai"]=function(module,exports){// 홀덤의 신 — 헤즈업 AI (중수 · 고수 · 초고수)
@@ -2577,7 +2579,7 @@ const nameOf = (i) => (i === ME ? '나' : S.np === 2 ? 'AI' : 'AI ' + i);
 const liveOpps = (h) => h.players.map((p, i) => (p && !p.folded && i !== ME ? i : -1)).filter((i) => i >= 0);
 let S = { screen: 'start', level: 'god', showEq: false, stack: 15000, per: 10, np: 2 };
 if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; } // 테스트용
-try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([10, 20, 30].includes(p.per)) S.per = p.per; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
+try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 10, 20, 30].includes(p.per)) S.per = p.per; if (S.per === 5) S.stack = 40000; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
 const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, stack: S.stack, per: S.per, np: S.np, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
 
 const R = '23456789TJQKA', SU = ['♣', '♦', '♥', '♠'];
@@ -2597,7 +2599,7 @@ const actText = (a, h, seat, st0) => { // st0: 온라인 복기처럼 S.st가 �
 };
 
 function newGame() {
-  S.st = G.createTournament(Array.from({ length: S.np }, (_, i) => ({ id: 'p' + i, name: nameOf(i) })), { startingStack: S.stack });
+  S.st = G.createTournament(Array.from({ length: S.np }, (_, i) => ({ id: 'p' + i, name: nameOf(i) })), { startingStack: S.per === 5 ? 40000 : S.stack, blinds: S.per === 5 ? G.FAST_BLINDS : undefined });
   S.mem = Array.from({ length: S.np }, () => AI.newMemory()); S.review = []; S.hist = []; S.chips = [S.stack]; S.screen = 'game'; S.result = null; S.raise = null; S.gid = Date.now();
   nextHand();
 }
@@ -2837,7 +2839,7 @@ function render() {
   }
   const st = S.st, h = st.hand;
   const L = !h.over && h.toAct === ME ? G.legalActions(st) : null;
-  const lvNo = h.level, inLv = (st.handNo - 1) % S.per, left = S.per - inLv;
+  const lvNo = h.level, inLv = (st.handNo - 1) % S.per, left = S.per - inLv, capped = S.per === 5 && lvNo >= 8; // 빠른 핸드 마지막 단계
   const showOpp = h.over && h.result.showdown;
   const winSeats = h.over ? h.result.pots.flatMap((p) => p.winners) : [];
   const BOT = 1, multi = S.np > 2;
@@ -2858,9 +2860,9 @@ function render() {
   const myName = h.board.length >= 3 ? E.categoryName(E.evaluate([...h.players[ME].cards, ...h.board])) : '';
   let html = `
   ${S.screen === 'quiz' ? QZ.top() : `<div class="top">${S.screen === 'game' && !st.finished ? '<button class="xbtn" data-a="quitask" aria-label="게임 나가기">나가기</button>' : ''}<div><b>홀덤의 신</b><small>${multi ? S.np + '인 · ' + LV[S.level][0] + ' AI ' + (S.np - 1) + '명' : 'vs ' + LV[S.level][0] + ' AI'} · ${st.handNo}번째 핸드</small></div>
-    <div style="text-align:center"><small>${lvNo + 1}단계 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
-    <div style="text-align:right"><small>다음 단계까지</small><b>${left}핸드</b></div></div>
-  <div class="prog"><i style="width:${(inLv / S.per) * 100}%"></i></div>`}
+    <div style="text-align:center"><small>${capped ? '마지막' : lvNo + 1 + '단계'} 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
+    <div style="text-align:right">${capped ? '<small>블라인드</small><b>더 안 오름</b>' : `<small>다음 단계까지</small><b>${left}핸드</b>`}</div></div>
+  <div class="prog"><i style="width:${capped ? 100 : (inLv / S.per) * 100}%"></i></div>`}
   <div class="table ${multi ? 'multi' : ''}">
     <div class="felt"></div><div class="logo">홀덤의 신</div>
     ${multi ? multiSeats() : `<div class="seat opp ${h.toAct === BOT && !h.over ? 'turn' : ''}"><div class="ava">AI</div>
@@ -3004,7 +3006,7 @@ function bind() {
   bindRaiseBar();
   $app.querySelectorAll('[data-np]').forEach((b) => (b.onclick = () => { S.np = +b.dataset.np; if (S.np !== 6 && S.level === 'bluffer') S.level = 'god'; save(); render(); }));
   $app.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { S.stack = +b.dataset.st; save(); render(); }));
-  $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => { S.per = +b.dataset.per; save(); render(); }));
+  $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => { S.per = +b.dataset.per; if (S.per === 5) S.stack = 40000; save(); render(); }));
   $app.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { S.level = b.dataset.lv; save(); render(); }));
   const eq = document.getElementById('eqt');
   if (eq) eq.onchange = () => { S.showEq = eq.checked; save(); };
@@ -3033,9 +3035,10 @@ function renderStart() {
     <h2>인원</h2>
     ${seg('np', [[2, '1:1 (AI 1명)'], [6, '6인 (AI 5명)']], S.np)}
     <h2>시작 칩</h2>
-    ${seg('st', [[15000, '15,000 보통'], [40000, '40,000 길게']], S.stack)}
+    ${S.per === 5 ? seg('st', [[40000, '40,000 (빠른 핸드는 고정)']], 40000) : seg('st', [[15000, '15,000 보통'], [40000, '40,000 길게']], S.stack)}
     <h2>블라인드가 오르는 간격</h2>
-    ${seg('per', [[10, '10핸드'], [20, '20핸드'], [30, '30핸드']], S.per)}
+    ${seg('per', [[5, '빠른 핸드'], [10, '10핸드'], [20, '20핸드'], [30, '30핸드']], S.per)}
+    ${S.per === 5 ? `<div class="desc">5핸드마다 100/200 → 200/400 → 300/600 → 500/1000 → 1000/2000 → 1500/3000 → 2500/5000 → 5000/10000 → 15000/30000(여기서 멈춤)</div>` : ''}
     <label class="tg">게임 중에도 내 승률 보기 (연습용) <input type="checkbox" id="eqt" ${S.showEq ? 'checked' : ''}></label>
     <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="rkt" ${S.showRank ? 'checked' : ''}></label>
     <div class="tg2"><label class="tg">효과음 <input type="checkbox" id="sdt" ${S.sound !== false ? 'checked' : ''}></label><label class="tg">배경음악 <input type="checkbox" id="mst" ${S.music !== false ? 'checked' : ''}></label></div>
@@ -3870,7 +3873,7 @@ const OL = (() => {
   }
   function maybeStart() {
     if (!(H.room.readyH && H.room.readyG && H.room.guest) || H.room.phase === 'play') return;
-    H.st = G.createTournament(Array.from({ length: NP }, (_, i) => ({ id: 'p' + i, name: nm(i) })), { startingStack: O.set.stack }); H.st.gid = Date.now();
+    H.st = G.createTournament(Array.from({ length: NP }, (_, i) => ({ id: 'p' + i, name: nm(i) })), { startingStack: O.set.per === 5 ? 40000 : O.set.stack, blinds: O.set.per === 5 ? G.FAST_BLINDS : undefined }); H.st.gid = Date.now();
     H.mem = Array.from({ length: NP }, () => AI.newMemory());
     H.pause = null; H.gAwaySince = 0; H.pendingAI = false;
     H.room.phase = 'play'; O.phase = 'play'; O.gid = Date.now(); O.hist = []; O.chips = [O.set.stack]; O.recNo = -1; H.room.readyH = H.room.readyG = false; O.myReady = false;
@@ -4152,8 +4155,9 @@ const OL = (() => {
       <h2>방 만들기 (방장)</h2>
       <h2>인원</h2>${seg('np', [[6, '6인 (AI 4명)'], [10, '10인 (AI 8명)']], O.set.np || 6)}
       <h2>AI 실력</h2>${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), O.set.lv)}
-      <h2>시작 칩</h2>${seg('st', [[15000, '15,000'], [40000, '40,000']], O.set.stack)}
-      <h2>블라인드가 오르는 간격</h2>${seg('per', [[10, '10핸드'], [20, '20핸드'], [30, '30핸드']], O.set.per)}
+      <h2>시작 칩</h2>${O.set.per === 5 ? seg('st', [[40000, '40,000 (빠른 핸드는 고정)']], 40000) : seg('st', [[15000, '15,000'], [40000, '40,000']], O.set.stack)}
+      <h2>블라인드가 오르는 간격</h2>${seg('per', [[5, '빠른 핸드'], [10, '10핸드'], [20, '20핸드'], [30, '30핸드']], O.set.per)}
+      ${O.set.per === 5 ? `<div class="desc">5핸드마다 100/200 → 200/400 → 300/600 → 500/1000 → 1000/2000 → 1500/3000 → 2500/5000 → 5000/10000 → 15000/30000(여기서 멈춤)</div>` : ''}
       <h2>행동 시간</h2>${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초']], O.set.time)}
       <button class="btn raise" data-oa="create">방 만들기</button>
       <h2 style="margin-top:8px">코드로 들어가기 (친구)</h2>
@@ -4166,7 +4170,7 @@ const OL = (() => {
     const set = O.set;
     return `<div class="hero"><h1>방 코드</h1><p style="font-size:34px;font-weight:800;letter-spacing:8px;color:var(--ink)">${esc(O.code)}</p></div><div class="setup">
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}
-      <div class="note">${(set.np || 6) === 10 ? '10인' : '6인'} · AI ${(set.np || 6) - 2}명: ${LV[set.lv][0]} · 시작 칩 ${n(set.stack)} · ${set.per}핸드마다 블라인드 오름 · 행동 ${set.time}초</div>
+      <div class="note">${(set.np || 6) === 10 ? '10인' : '6인'} · AI ${(set.np || 6) - 2}명: ${LV[set.lv][0]} · 시작 칩 ${n(set.stack)} · ${set.per === 5 ? '빠른 핸드(5핸드마다 블라인드 오름)' : set.per + '핸드마다 블라인드 오름'} · 행동 ${set.time}초</div>
       <div class="eq">방장 ${O.isHost ? '(나)' : ''} · <b>${rh ? '준비 완료' : '기다리는 중'}</b></div>
       <div class="eq">친구 ${O.isHost ? '' : '(나)'} · <b>${guestIn ? (rg ? '준비 완료' : '들어옴 · 기다리는 중') : '아직 안 들어옴'}</b></div>
       ${O.isHost && !guestIn ? '<div class="note">친구에게 이 페이지와 코드를 알려 주세요. 둘 다 준비하면 시작해요.</div>' : ''}
@@ -4175,7 +4179,7 @@ const OL = (() => {
   }
   function renderGame(v) {
     const h = v.hand, M = me(), L = v.legal;
-    const lvNo = h.level, inLv = (v.handNo - 1) % O.set.per, left = O.set.per - inLv;
+    const lvNo = h.level, inLv = (v.handNo - 1) % O.set.per, left = O.set.per - inLv, capped = O.set.per === 5 && lvNo >= 8; // 빠른 핸드 마지막 단계
     const winSeats = h.over && h.result ? h.result.pots.flatMap((p) => p.winners) : [];
     const secs = v.deadline ? Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000)) : 0;
     const seats = v.seats.map((sv, i) => {
@@ -4210,9 +4214,9 @@ const OL = (() => {
         <button class="btn raise" data-oa="raise" ${L.canRaise ? '' : 'disabled'}>${h.currentBet === 0 ? '벳' : '레이즈'}</button></div>`;
     })();
     return `<div class="top"><button class="xbtn" data-oa="leaveask" aria-label="게임 나가기">나가기</button><div><b>홀덤의 신 온라인</b><small>코드 ${esc(O.code)} · ${v.handNo}번째 핸드</small></div>
-      <div style="text-align:center"><small>${lvNo + 1}단계 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
-      <div style="text-align:right"><small>다음 단계까지</small><b>${left}핸드</b></div></div>
-      <div class="prog"><i style="width:${(inLv / O.set.per) * 100}%"></i></div>
+      <div style="text-align:center"><small>${capped ? '마지막' : lvNo + 1 + '단계'} 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
+      <div style="text-align:right">${capped ? '<small>블라인드</small><b>더 안 오름</b>' : `<small>다음 단계까지</small><b>${left}핸드</b>`}</div></div>
+      <div class="prog"><i style="width:${capped ? 100 : (inLv / O.set.per) * 100}%"></i></div>
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}${pauseNote(v)}<div class="note" style="font-size:11px">연결: ${net && net.live ? '서버 실시간' : ch ? '빠른 통로' + (O.isHost ? '' : ' (받은 ' + chGot + ')') : '저장소 직접 확인(1.5초마다)' + (chErr ? ' · ' + chErr : '')}${!O.isHost && Lat.last !== null ? ' · 내 행동 반영까지 ' + Lat.last.toFixed(1) + '초' : ''}</div>
       <div class="table multi ${NP === 10 ? 'ten' : ''}"><div class="felt"></div>${seats}
         <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (h.board[i] !== undefined ? card(h.board[i]) : '<div class="card slot"></div>')).join('')}</div></div></div>
@@ -4310,7 +4314,7 @@ const OL = (() => {
     root.querySelectorAll('[data-onp]').forEach((b) => (b.onclick = () => { O.set.np = +b.dataset.onp; draw(); }));
     root.querySelectorAll('[data-olv]').forEach((b) => (b.onclick = () => { O.set.lv = b.dataset.olv; draw(); }));
     root.querySelectorAll('[data-ost]').forEach((b) => (b.onclick = () => { O.set.stack = +b.dataset.ost; draw(); }));
-    root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; draw(); }));
+    root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; if (O.set.per === 5) O.set.stack = 40000; draw(); }));
     root.querySelectorAll('[data-otm]').forEach((b) => (b.onclick = () => { O.set.time = +b.dataset.otm; draw(); }));
     root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.hist = O.raise.hist || []; O.raise.hist.push(O.raise.to); O.raise.to = +b.dataset.oto; draw(); }));
     root.querySelectorAll('[data-obp]').forEach((b) => (b.onclick = () => { if (!L || !O.raise) return; betApply(O.raise, L, v.hand, b.dataset.obp); draw(); }));
