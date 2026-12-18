@@ -2973,7 +2973,8 @@ function bind() {
     else if (a === 'review') { S.prev = S.screen; S.screen = 'review'; render(); }
     else if (a === 'close') { if (S.prev === 'online' && S.recBak) { Object.assign(S, S.recBak); S.recBak = null; S.recView = false; S.prev = 'online'; } S.screen = S.prev || 'game'; render(); }
     else if (a === 'rank') { S.rankOpen = true; rkOpened(); render(); const r = $app.querySelector('.rkrow.on'); if (r) r.scrollIntoView({ block: 'center' }); }
-    else if (a === 'rclose') { S.rankOpen = false; rkClosed(); render(); }
+    else if (a === 'rclose') { S.rankOpen = false; S.rulesOpen = false; rkClosed(); render(); }
+    else if (a === 'rules') { S.rulesOpen = true; rkOpened(); render(); }
     else if (a === 'analysis') { if (S.screen !== 'review') S.prev = S.screen; S.screen = 'analysis'; render(); }
     else if (a === 'again') newGame();
     else if (a === 'home') { if (S.recBak) { Object.assign(S, S.recBak); S.recBak = null; } S.recView = false; S.screen = 'start'; render(); }
@@ -3023,7 +3024,7 @@ function renderStart() {
     <button class="btn raise" data-a="lookx">닫기</button></div></div>`;
   $app.innerHTML = `<div class="hero"><div class="hlogo"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13a4 4 0 0 0 7 2.6V17l-2 5h6l-2-5v-1.4A4 4 0 0 0 20 13c0-4-5-7-8-11z" fill="var(--coral)"/></svg></div><h1>홀덤의 신</h1><p>AI와 텍사스 홀덤 대결</p><div class="hchips">${deco}</div></div>
   <div class="setup">
-    <button class="pill" data-a="look">꾸미기 · 테마 ${THEMES[LOOK.theme]} · 칩 ${CHIP_SKINS[LOOK.chip].n}</button>
+    <div style="display:flex;gap:8px"><button class="pill" data-a="look">꾸미기 · 테마 ${THEMES[LOOK.theme]} · 칩 ${CHIP_SKINS[LOOK.chip].n}</button><button class="pill" data-a="rules" style="flex:none;padding:0 16px">규칙</button></div>
     ${OL.leftInfo() ? `<button class="btn raise" data-a="olback">온라인 게임으로 돌아가기 (${esc(OL.leftInfo().code)}) · 5분 안에</button>` : ''}
     ${!OL.leftInfo() && OL.liveInfo() ? `<button class="btn raise" data-a="olresume">진행 중인 온라인 게임 이어하기 (${esc(OL.liveInfo().code)})</button>` : ''}
     <h2>난이도</h2>
@@ -3042,7 +3043,7 @@ function renderStart() {
     <button class="btn raise" data-a="start">시작</button>
     <div class="row"><button class="btn call" data-a="online">온라인 (2명 + AI 4명)</button></div>
     <div class="row"><button class="btn call" data-a="quiz">문제 풀기</button><button class="btn call" data-a="records">지난 기록</button></div>
-  </div>${look}`;
+  </div>${look}${S.rulesOpen ? rulesPanel() : ''}`;
   $app.querySelectorAll('[data-theme]').forEach((b) => (b.onclick = () => { LOOK.theme = b.dataset.theme; applyLook(); render(); }));
   $app.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => { LOOK.chip = b.dataset.skin; CHIP_DEN = CHIP_SKINS[LOOK.chip].d; applyLook(); render(); }));
   bind();
@@ -3075,6 +3076,35 @@ function rankPanel(cur) {
   return `<div class="ov rkov" onclick="if(event.target===this)this.querySelector('[data-a=rclose]').click()"><div class="panel" role="dialog" aria-label="족보표"><div class="rkxw"><button class="rkx" data-a="rclose" aria-label="닫기">✕</button></div><h2>족보 (센 순서)</h2>
     <div class="note" style="text-align:left">내 카드 2장 + 바닥 카드 5장 중에서 가장 좋은 5장으로 만들어요.</div>
     ${CATS.map(([nm, ds, ex], i) => `<div class="rkrow${i === cur ? ' on' : ''}"><div class="rkt"><b>${i + 1}. ${nm}</b>${i === cur ? ' <span class="rkme">지금 내 패</span>' : ''}<small>${ds}</small></div><span class="mini">${ex.map((t) => card(cid(t))).join('')}</span></div>`).join('')}
+    <button class="btn call" data-a="rclose">닫기</button></div></div>`;
+}
+// 규칙 설명(시작 화면 '규칙' 버튼): 기본 진행 · 행동 뜻 · 팟 나누기
+function rulesPanel() {
+  const sec = (t, rows) => `<h3 style="margin:14px 0 6px;font-size:15px">${t}</h3>` + rows.map((r) => `<div class="note" style="text-align:left;margin:0 0 6px;line-height:1.55">• ${r}</div>`).join('');
+  return `<div class="ov rkov" onclick="if(event.target===this)this.querySelector('[data-a=rclose]').click()"><div class="panel" role="dialog" aria-label="규칙"><div class="rkxw"><button class="rkx" data-a="rclose" aria-label="닫기">✕</button></div><h2>텍사스 홀덤 규칙</h2>
+    ${sec('기본 진행', [
+      '각자 카드 2장을 받아요. 내 카드는 나만 봐요.',
+      '<b>버튼(D)</b>은 그 판의 딜러 자리예요. 판이 끝날 때마다 왼쪽으로 한 칸 옮겨가요.',
+      '<b>블라인드</b>: 카드를 받기 전에 버튼 왼쪽 두 사람이 의무로 내는 칩이에요. 첫 번째(스몰 블라인드)는 절반, 두 번째(빅 블라인드)는 한 몫을 내요. 1:1에서는 버튼이 스몰 블라인드예요.',
+      '베팅은 4번 돌아요. <b>프리플랍</b>(바닥 카드 깔리기 전) → <b>플랍</b>(바닥 카드 3장) → <b>턴</b>(4번째 카드) → <b>리버</b>(5번째, 마지막 카드).',
+      '프리플랍은 빅 블라인드 다음 사람부터, 플랍부터는 버튼 왼쪽에 남은 첫 사람부터 행동해요.',
+      '한 단계는 남은 사람이 모두 같은 금액을 냈거나 올인하면 끝나요.',
+      '<b>쇼다운</b>: 리버까지 끝나면 남은 사람이 패를 보여줘요. 내 카드 2장과 바닥 카드 5장 중에서 가장 좋은 5장으로 겨뤄요(족보는 게임 중 \'현재 족보 ⓘ\'에서 볼 수 있어요).',
+      '중간에 모두 폴드하면 마지막 한 사람이 패를 안 보여주고 팟을 가져가요.'])}
+    ${sec('행동 뜻', [
+      '<b>폴드</b>: 이번 판을 포기해요. 이미 낸 칩은 돌려받지 못해요.',
+      '<b>체크</b>: 앞에 베팅이 없을 때 칩을 안 내고 넘겨요.',
+      '<b>콜</b>: 앞사람이 낸 금액만큼 맞춰 내요.',
+      '<b>레이즈</b>: 금액을 올려요. 최소한 바로 앞에서 올린 만큼은 더 올려야 해요. 예) 200에서 600으로 올렸으면(400 올림) 다음 레이즈는 최소 1,000.',
+      '<b>올인</b>: 남은 칩을 전부 내요. 칩이 모자라도 가진 만큼 올인해서 콜할 수 있어요.',
+      '모자란 금액으로 올인해서 최소 레이즈만큼 못 올린 경우, 이미 행동한 사람은 다시 레이즈할 수 없고 콜이나 폴드만 해요.'])}
+    ${sec('팟 나누기', [
+      '<b>팟</b>은 그 판에 모인 칩 전체예요. 족보가 가장 높은 사람이 가져가요.',
+      '족보가 같으면 남은 카드 숫자가 높은 사람이 이겨요. 그래도 같으면 팟을 똑같이 나눠요. 나누고 남은 칩 1개 단위는 버튼 왼쪽에 가까운 사람부터 받아요.',
+      '바닥 카드 5장이 가장 좋은 패면 남은 사람 모두 비겨서 나눠요.',
+      '<b>사이드 팟</b>: 올인한 사람은 자기가 낸 금액만큼만 다른 사람들에게서 받을 수 있어요. 그보다 더 낸 칩은 따로 모아(사이드 팟) 나머지 사람끼리 겨뤄요.',
+      '예) A가 1,000 올인, B와 C가 3,000씩 내면 → 메인 팟 3,000(셋이 겨룸) + 사이드 팟 4,000(B와 C만 겨룸). A가 1등이어도 메인 팟만 가져가요.',
+      '아무도 받아주지 않은 초과 금액은 낸 사람에게 돌아가요.'])}
     <button class="btn call" data-a="rclose">닫기</button></div></div>`;
 }
 // 족보표가 열려 있을 때 휴대폰 뒤로 가기 = 족보표 닫기
