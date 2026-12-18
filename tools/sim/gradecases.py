@@ -45,6 +45,8 @@ CASES = [
   dict(name='6인 앞사람 200BB 올인 · 92o 콜', np=6, stack=40000, pre=['j'], hand=['9♠', '2♣'], act='call', want=[3, 4]),
   dict(name='6인 앞사람 200BB 올인 · 92o 폴드', np=6, stack=40000, pre=['j'], hand=['9♠', '2♣'], act='fold', want=[0, 1]),
   dict(name='1:1 버튼 7.5BB K9o 올인', np=2, stack=1500, pre=[], hand=['K♠', '9♣'], act='jam', want=[0, 1]),
+  dict(name='6인 첫 진입 K9o 200BB 올인', np=6, stack=40000, pre=[], hand=['K♠', '9♣'], act='jam', want=[3, 4]),
+  dict(name='1:1 버튼 12BB A5o 올인', np=2, stack=2400, pre=[], hand=['A♠', '5♣'], act='jam', want=[0, 1]),
   dict(name='1:1 버튼 75BB 72o 올인', np=2, stack=15000, pre=[], hand=['7♠', '2♣'], act='jam', want=[3, 4]),
 ]
 ONLY = sys.argv[2] if len(sys.argv) > 2 else None

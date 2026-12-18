@@ -1693,6 +1693,7 @@ function stdDecide(st, seat) {
     const jamBB = Math.max(...h.players.map((q, i) => (q && !q.folded && i !== seat && q.allIn ? q.bet / h.bb : 0)), L.toCall / h.bb);
     // 올인 범위 폭: 칩이 적을수록 넓게, 몇 번째 레이즈인지 뒤로 갈수록 좁게
     let width = jamBB <= 8 ? (hu ? 0.6 : 0.3) : jamBB <= 15 ? (hu ? 0.4 : 0.18) : jamBB <= 30 ? (hu ? 0.2 : 0.1) : (hu ? 0.1 : 0.05);
+    if (jamBB > 25 && nr <= 1) width = hu ? 0.35 : 0.2; // 정석에 없는 큰 첫 올인: 상대는 '아무 패로나 올인했을 수 있다'고 보고 넓게 받음
     width *= nr <= 1 ? 1 : nr === 2 ? 0.6 : 0.35;
     width = Math.max(0.025, width);
     const w = new Float64Array(1326); for (let i = 0; i < 1326; i++) w[i] = AI.CLASS_PCT[AI.COMBO_CLASS ? AI.COMBO_CLASS[i] : AI.classOf(AI.COMBOS[i][0], AI.COMBOS[i][1])] >= 1 - width ? 1 : 0;
