@@ -1803,7 +1803,7 @@ function sampleOpps(ranges, opps, dead, rng) {
 }
 
 // job: 조금씩 계산(화면 멈춤 방지). step(시간ms) → 끝나면 true
-function createJob(stFull, me, action, { n = 300, policy = 'std', post = 'pro', seed = 1, flopEq = true, trace = null } = {}) {
+function createJob(stFull, me, action, { n = 300, policy = 'std', post = 'pro', seed = 1, flopEq = true, trace = null, nMax = n * 10 } = {}) {
   const base = JSON.parse(JSON.stringify(stFull)); // 내 결정 직전 상태(실제 상대 패는 아래에서 덮어씀)
   const h = base.hand;
   const opps = h.players.map((p, i) => (p && !p.folded && i !== me ? i : -1)).filter((i) => i >= 0);
@@ -1811,6 +1811,9 @@ function createJob(stFull, me, action, { n = 300, policy = 'std', post = 'pro', 
   const ranges = opps.map((o) => AI.oppRange(vis, me, AI.LEVELS.god, null, o));
   const cands = candidates(base, me, action);
   const before = base.seats[me].stack;
+  const pot0 = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0);
+  // 큰 올인(가끔 크게 잃는 선택)은 400번으로는 결과가 크게 흔들림 → 처음부터 많이 돌림
+  if (cands.some((c) => c.type === 'raise' && c.to - h.players[me].bet > Math.max(pot0, h.bb * 2) * 15)) { n = Math.max(n, 3000); nMax = Math.max(nMax, 12000); }
   const myCls = AI.classOf(h.players[me].cards[0], h.players[me].cards[1]), myR = h.players.filter((q) => q).length === 2 ? 1 - AI.CLASS_PCT[myCls] : RANK6[myCls];
   const vals = cands.map(() => []);
   let k = 0;
@@ -1859,11 +1862,35 @@ function createJob(stFull, me, action, { n = 300, policy = 'std', post = 'pro', 
         }
         k++;
       }
-      if (k >= n) { job.done = true; job.result = summarize(); }
+      if (k >= n) {
+        // 가끔 크게 잃는 선택(큰 올인 등)은 오차가 커서 판정이 흔들림 → 오차가 차이보다 크면 더 돌림(최대 nMax)
+        const s0 = diffStats();
+        if (s0.se > Math.max(s0.mean * 0.35, Math.max(pot0, h.bb * 2) * 0.5) && n < nMax) { n = Math.min(nMax, n * 2); return false; }
+        job.done = true; job.result = summarize();
+      }
       return job.done;
     },
     progress: () => k / n,
   };
+  function diffStats() { // 가장 좋은 선택과 내 선택의 차이(같은 카드끼리 비교): 평균·오차
+    const r = pick(), m = r.m; let mean = 0, sq = 0;
+    for (let i = 0; i < m; i++) { const d = vals[r.bi][i] - vals[r.mi][i]; mean += d; sq += d * d; }
+    mean /= Math.max(1, m); return { ...r, mean, se: Math.sqrt(Math.max(0, sq / Math.max(1, m) - mean * mean) / Math.max(1, m)) };
+  }
+  function pick() {
+    const m = vals.length ? vals[0].length : 0;
+    const ev = vals.map((v) => v.reduce((a, x) => a + x, 0) / Math.max(1, v.length));
+    const pre0 = h.log.filter((e) => e.street === 'preflop' && e.type !== 'sb' && e.type !== 'bb');
+    const nSeats = h.players.filter((q) => q).length;
+    const firstIn = !pre0.some((e) => e.type === 'call' || e.type === 'raise');
+    const noLimp = nSeats > 2 && firstIn && me !== h.sbSeat && me !== h.bbSeat;
+    const okBest = (i) => !(noLimp && cands[i].type === 'call');
+    let bi = cands.findIndex((_, i) => okBest(i)); ev.forEach((x, i) => { if (okBest(i) && x > ev[bi]) bi = i; });
+    const same = (a, b) => a.type === b.type && (a.type !== 'raise' || a.to === b.to);
+    let mi = cands.findIndex((c) => same(c, action));
+    if (mi < 0) mi = cands.findIndex((c) => c.type === action.type || (c.type === 'check' && action.type === 'call') || (c.type === 'call' && action.type === 'check'));
+    return { m, ev, bi, mi, noLimp };
+  }
   function summarize() {
     const m = vals.length ? vals[0].length : 0;
     const ev = vals.map((v) => v.reduce((a, x) => a + x, 0) / Math.max(1, v.length));
@@ -1881,8 +1908,8 @@ function createJob(stFull, me, action, { n = 300, policy = 'std', post = 'pro', 
     let mean = 0, sq = 0;
     for (let i = 0; i < m; i++) { const d = vals[bi][i] - vals[mi][i]; mean += d; sq += d * d; }
     mean /= Math.max(1, m); const se = Math.sqrt(Math.max(0, sq / Math.max(1, m) - mean * mean) / Math.max(1, m));
-    const loss = Math.max(0, mean - se);
     const pot = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0);
+    const loss = Math.max(0, mean - Math.min(se, Math.max(pot, h.bb * 2))); // 오차로 봐주는 양은 팟 크기까지만
     const rel = loss / Math.max(pot, h.bb * 2);
     let cat = rel <= 0.02 ? 0 : rel <= 0.08 ? 1 : rel <= 0.2 ? 2 : rel <= 0.5 ? 3 : 4;
     const limpFirst = noLimp && action.type === 'call';
@@ -2825,7 +2852,20 @@ function simTick() { // 뒤에서 조금씩 계산
   if (!d) { clearInterval(simTimer); simTimer = null; return; }
   if (d.sim.step(12)) { applySim(d); SIMQ.shift(); if (d.onDone) d.onDone(d); }
 }
-function finishSims() { for (const d of S.review || []) if (d.sim) { while (!d.sim.step(1e9)); applySim(d); } }
+function finishSims() { // 핸드 끝: 0.4초 안에 끝나는 건 바로, 오래 걸리는 건(큰 올인) 뒤에서 마저 계산 후 다시 저장
+  const t0 = Date.now();
+  for (const d of S.review || []) if (d.sim) {
+    while (Date.now() - t0 < 400 && !d.sim.step(40));
+    if (d.sim.done) applySim(d); else { const g = S.gid; d.onDone = () => { if (S.gid === g) aiResave(); }; }
+  }
+}
+function aiResave() {
+  if (!S.hist || !S.gid) return;
+  for (const Hd of S.hist) if (Hd.dec && Hd.dec.length) Hd.sum = summary(Hd.dec);
+  const st = S.st; if (!st) return;
+  REC.save({ id: S.gid, t: S.gid, mode: 'ai', np: S.np, level: S.level, hands: S.hist.length, place: st.seats[ME].place || 0, net: st.seats[ME].stack - S.stack, stack: S.stack }, S.hist, S.chips);
+  if (S.screen === 'review' || S.screen === 'analysis' || S.screen === 'end') render();
+}
 function sameAct(a, b) {
   if (a.type !== b.type) return (a.type === 'check' && b.type === 'call') || (a.type === 'call' && b.type === 'check');
   return true;
