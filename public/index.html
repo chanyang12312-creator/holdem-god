@@ -186,6 +186,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .mic{width:40px;height:40px;border-radius:50%;border:1px solid var(--slate);background:var(--panel);color:var(--slate);display:grid;place-items:center;padding:0}
 .mmenu{margin:14px 16px 16px;display:flex;flex-direction:column;gap:11px}
 .mrow{display:flex;align-items:center;gap:14px;min-height:68px;padding:12px 14px;border-radius:16px;background:var(--panel);border:1.5px solid rgba(128,128,128,.22);color:var(--ink);font-size:18px;font-weight:700;text-align:left}
+.lvrow{min-height:60px}.lvrow .lvt{display:flex;flex-direction:column;gap:2px}.lvrow .lvt b{font-size:16px}.lvrow .lvt small{font-size:12px;font-weight:400;color:var(--sub)}.lvrow.on{border-color:var(--coral);background:color-mix(in srgb,var(--coral) 10%,var(--panel))}
 .mrow .mci{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none}.mrow .mar{margin-left:auto;opacity:.45;font-size:18px}
 .shead{display:flex;align-items:center;gap:8px}.shead h2{margin:0!important;flex:1;text-align:center;font-size:17px!important;color:var(--ink)!important}.shead .mic{flex:none}.shead::after{content:'';width:40px}
 .hlogo{width:76px;height:76px;margin:6px auto 6px;border-radius:50%;display:grid;place-items:center;background:var(--panel);border:3px solid var(--coral);box-shadow:0 6px 16px rgba(0,0,0,.18)}
@@ -203,7 +204,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-19T16:43";
+window.__APPV="2026-12-19T16:52";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -3070,7 +3071,7 @@ function bind() {
     else if (a === 'analysis') { if (S.screen !== 'review') S.prev = S.screen; S.screen = 'analysis'; render(); }
     else if (a === 'again') newGame();
     else if (a === 'home') { if (S.recBak) { Object.assign(S, S.recBak); S.recBak = null; } S.recView = false; S.screen = 'start'; render(); }
-    else if (a === 'start') { if (HMH.v) { HMH.v = false; try { history.back(); } catch (e) {} } S.home = 'menu'; newGame(); }
+    else if (a === 'start') { if (S.level === 'bluffer') S.np = 6; if (HMH.v && HMH.n) { const k = HMH.n; HMH.v = false; HMH.n = 0; try { history.go(-k); } catch (e) {} } S.home = 'menu'; newGame(); }
     else if (a === 'quitask') { S.quitAsk = true; render(); }
     else if (a === 'quitno') { S.quitAsk = false; render(); }
     else if (a === 'quityes') { S.quitAsk = false; S.tok = (S.tok || 0) + 1; S.raise = null; S.thinking = false; S.gid = -1; S.screen = 'start'; render(); }
@@ -3081,8 +3082,8 @@ function bind() {
     else if (a === 'homeprac') homeGo('prac');
     else if (a === 'homeback') homeBack();
     else if (a === 'lookx') { S.lookOpen = false; render(); }
-    else if (a === 'quiz') { S.home = 'menu'; HMH.v = false; QZ.open('post'); }
-    else if (a === 'pfq') { S.home = 'menu'; HMH.v = false; QZ.open('pf'); }
+    else if (a === 'quiz') { S.home = 'menu'; HMH.v = false; HMH.n = 0; QZ.open('post'); }
+    else if (a === 'pfq') { S.home = 'menu'; HMH.v = false; HMH.n = 0; QZ.open('pf'); }
     else if (a === 'olresume') OL.resume();
     else if (a === 'olback') OL.back();
     else if (a === 'online') { S.screen = 'online'; render(); }
@@ -3125,8 +3126,9 @@ const MIC = { // 메인 화면 아이콘(선 그림)
 const micon = (k, sz = 20) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MIC[k]}</svg>`;
 // 메인 화면 → 세부 화면(AI 대전·연습): 휴대폰 뒤로 가기로 메인에 돌아옴
 const HMH = { v: false };
-function homeGo(where) { S.home = where; if (where !== 'menu') { try { history.pushState({ hm: 1 }, ''); HMH.v = true; } catch (e) {} } render(); }
-function homeBack() { if (HMH.v) { try { history.back(); return; } catch (e) {} } S.home = 'menu'; render(); }
+function homeGo(where) { S.home = where; if (where !== 'menu') { try { history.pushState({ hm: where }, ''); HMH.n = (HMH.n || 0) + 1; HMH.v = true; } catch (e) {} } render(); }
+const homeUp = () => (S.home === 'aiset' ? 'ai' : 'menu'); // 한 단계 위 화면
+function homeBack() { if (HMH.v && HMH.n > 0) { try { history.back(); return; } catch (e) {} } S.home = homeUp(); render(); }
 function renderStart() {
   const seg = (key, items, cur) => `<div class="seg">${items.map(([v, t]) => `<button data-${key}="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
   const deco = CHIP_DEN.slice(0, 4).reverse().map(([v, c1, c2, c3]) => chipSvg(v, c1, c2, 17, c3)).join('');
@@ -3142,12 +3144,13 @@ function renderStart() {
   const row = (a, ic, col, t) => `<button class="mrow" data-a="${a}"><span class="mci" style="background:${col}22;color:${col}">${micon(ic, 23)}</span>${t}<span class="mar">›</span></button>`;
   let body;
   if (home === 'ai') body = `<div class="setup">
-    <div class="shead"><button class="mic" data-a="homeback" aria-label="뒤로">${micon('back')}</button><h2>AI 대전</h2></div>
-    <h2>난이도</h2>
-    ${seg('lv', Object.entries(LV).filter(([k]) => k !== 'bluffer' || S.np === 6).map(([k, [t]]) => [k, t]), S.level)}
-    <div class="desc">${LV[S.level][1]}</div>
+    <div class="shead"><button class="mic" data-a="homeback" aria-label="뒤로">${micon('back')}</button><h2>난이도</h2></div>
+    ${Object.entries(LV).map(([k, [t, d]]) => `<button class="mrow lvrow${S.level === k ? ' on' : ''}" data-pick="${k}"><span class="lvt"><b>${t}</b><small>${d}</small></span><span class="mar">›</span></button>`).join('')}
+  </div>`;
+  else if (home === 'aiset') body = `<div class="setup">
+    <div class="shead"><button class="mic" data-a="homeback" aria-label="뒤로">${micon('back')}</button><h2>${LV[S.level][0]} · 설정</h2></div>
     <h2>인원</h2>
-    ${seg('np', [[2, '1:1 (AI 1명)'], [6, '6인 (AI 5명)']], S.np)}
+    ${S.level === 'bluffer' ? seg('np', [[6, '6인 (AI 5명) · 블러퍼는 6인 전용']], 6) : seg('np', [[2, '1:1 (AI 1명)'], [6, '6인 (AI 5명)']], S.np)}
     <h2>시작 칩</h2>
     ${S.per === 6 ? seg('st', [[40000, '40,000 (빠른 핸드는 고정)']], 40000) : seg('st', [[15000, '15,000 보통'], [40000, '40,000 길게']], S.stack)}
     <h2>블라인드가 오르는 간격</h2>
@@ -3174,6 +3177,7 @@ function renderStart() {
   $app.innerHTML = `<div class="mtop"><button class="mic" data-a="look" aria-label="꾸미기">${micon('look')}</button><div><button class="mic" data-a="rules" aria-label="규칙">${micon('rules')}</button><button class="mic" data-a="sound" aria-label="소리">${micon('sound')}</button></div></div>
   <div class="hero"><div class="hlogo"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13a4 4 0 0 0 7 2.6V17l-2 5h6l-2-5v-1.4A4 4 0 0 0 20 13c0-4-5-7-8-11z" fill="var(--coral)"/></svg></div><h1>홀덤의 신</h1><p>AI와 텍사스 홀덤 대결</p><div class="hchips"${home === 'menu' ? ' style="display:none"' : ''}>${deco}</div></div>
   ${body}${look}${sound}${S.rulesOpen ? rulesPanel() : ''}`;
+  $app.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { S.level = b.dataset.pick; if (S.level === 'bluffer') S.np = 6; save(); homeGo('aiset'); }));
   $app.querySelectorAll('[data-theme]').forEach((b) => (b.onclick = () => { LOOK.theme = b.dataset.theme; applyLook(); render(); }));
   $app.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => { LOOK.chip = b.dataset.skin; CHIP_DEN = CHIP_SKINS[LOOK.chip].d; applyLook(); render(); }));
   bind();
@@ -3238,7 +3242,7 @@ function rulesPanel() {
     <button class="btn call" data-a="rclose">닫기</button></div></div>`;
 }
 // 족보표가 열려 있을 때 휴대폰 뒤로 가기 = 족보표 닫기
-window.addEventListener('popstate', () => { const b = document.querySelector('.rkov [data-a=rclose]'); if (b) { RKH.v = false; b.click(); return; } if (S.screen === 'start' && S.home && S.home !== 'menu') { HMH.v = false; S.home = 'menu'; S.soundOpen = false; render(); } });
+window.addEventListener('popstate', () => { const b = document.querySelector('.rkov [data-a=rclose]'); if (b) { RKH.v = false; b.click(); return; } if (S.screen === 'start' && S.home && S.home !== 'menu') { HMH.n = Math.max(0, (HMH.n || 1) - 1); if (!HMH.n) HMH.v = false; S.home = homeUp(); S.soundOpen = false; render(); } });
 const RKH = { v: false };
 function rkOpened() { try { history.pushState({ rk: 1 }, ''); RKH.v = true; } catch (e) {} }
 function rkClosed() { if (RKH.v) { RKH.v = false; try { history.back(); } catch (e) {} } }
@@ -4005,7 +4009,7 @@ function renderRecords() {
 const OL = (() => {
   const HOST = 0; let GUEST = 3, NP = 6;
   const setNP = (np) => { NP = np === 10 ? 10 : 6; GUEST = NP === 10 ? 5 : 3; }; // 친구는 맞은편 자리
-  const O = { phase: 'menu', err: '', code: '', isHost: false, set: { lv: 'god', stack: 15000, per: 10, time: 30, np: 6 }, raise: null };
+  const O = { phase: 'menu', err: '', code: '', isHost: false, set: { lv: 'god', stack: 15000, per: 10, time: 30, np: 6, eq: false, rk: true }, raise: null };
   let net = null, unsub = [], key = null, myKeys = null, loopT = null, timerT = null;
 
   // ── 연결(실제: Claude db / 테스트: 가짜 db) ──
@@ -4400,6 +4404,9 @@ const OL = (() => {
       <h2>블라인드가 오르는 간격</h2>${seg('per', [[6, '빠른 핸드'], [10, '10핸드'], [20, '20핸드'], [30, '30핸드']], O.set.per)}
       ${O.set.per === 6 ? `<div class="desc">6핸드마다 100/200 → 200/400 → 300/600 → 500/1000 → 1000/2000 → 1500/3000 → 2500/5000 → 5000/10000 → 15000/30000(여기서 멈춤)</div>` : ''}
       <h2>행동 시간</h2>${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초']], O.set.time)}
+      <h2>연습 도움 (방장과 친구 모두 똑같이)</h2>
+      <label class="tg">게임 중에도 내 승률 보기 <input type="checkbox" id="oeqt" ${O.set.eq ? 'checked' : ''}></label>
+      <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="orkt" ${O.set.rk !== false ? 'checked' : ''}></label>
       <button class="btn raise" data-oa="create">방 만들기</button>
       <h2 style="margin-top:8px">코드로 들어가기 (친구)</h2>
       <div class="row"><input id="ocode" maxlength="5" placeholder="방 코드 5자리" style="flex:1;min-width:0;font:inherit;font-size:18px;letter-spacing:4px;text-transform:uppercase;border:2px solid #e3e6ea;border-radius:12px;padding:8px 12px"><button class="btn call" data-oa="join" style="flex:0 0 96px">들어가기</button></div>
@@ -4468,7 +4475,7 @@ const OL = (() => {
         <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div></div></div>
       <div class="sheet"><div class="me"><div class="cards"${mine ? ` data-hid="ol-${v.handNo}" data-hc="${mine.join(',')}"` : ''}>${mine ? mine.map((c) => card(c, 'big' + (winSeats.includes(M) ? ' win' : ''))).join('') : ''}</div>
         <div class="info"><span class="nm">나 · 남은 칩${v.button === M ? ' · 버튼(D)' : ''}${h.players[M] && h.players[M].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[M].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, M, v.seats[M].stack))}${FX.seatEq(ro, M, M)}</span>
-        ${mine ? `<span class="rank">시작 패 169개 중 ${HR.rank(mine).r}등</span>` : ''}<span style="font-size:14px">${mine ? `<button class="rkb" data-oa="rank">현재 족보: <b>${CATS[myCat(mine, bd)][0]}</b> ⓘ</button>` : ''}${L && !h.over ? (v.pause ? ' · <b>멈춤</b>' : ` · 남은 시간 <b>${secs}초</b>`) : ''}</span></div>${O.raise && L ? rBar(L) : ''}</div>${ctl}</div>${O.rankOpen ? rankPanel(mine ? myCat(mine, h.board) : -1) : ''}`;
+        ${mine && O.set.rk !== false ? `<span class="rank">시작 패 169개 중 ${HR.rank(mine).r}등</span>` : ''}<span style="font-size:14px">${mine ? `<button class="rkb" data-oa="rank">현재 족보: <b>${CATS[myCat(mine, bd)][0]}</b> ⓘ</button>` : ''}${L && !h.over ? (v.pause ? ' · <b>멈춤</b>' : ` · 남은 시간 <b>${secs}초</b>`) : ''}</span></div>${O.raise && L ? rBar(L) : ''}</div>${eqLine(v, L)}${ctl}</div>${O.rankOpen ? rankPanel(mine ? myCat(mine, h.board) : -1) : ''}`;
   }
   const isHumanSeat = (i) => i === HOST || i === GUEST;
   // 핸드가 끝나면 내 눈에 보인 것만 기록(친구가 공개 안 한 패는 안 남김)
@@ -4528,6 +4535,24 @@ const OL = (() => {
   // ── 복기: 내 결정마다 AI 대전과 같은 채점(각자 휴대폰에서, 내 패만 앎) ──
   const logLine = (log) => (log || []).map((e) => ({ who: who(e.seat), street: e.street || 'preflop', seat: e.seat, type: e.type,
     text: e.type === 'sb' ? '스몰 블라인드 ' + n(e.amount) : e.type === 'bb' ? '빅 블라인드 ' + n(e.amount) : e.type === 'fold' ? '폴드' : e.type === 'check' ? '체크' : e.type === 'call' ? '콜 ' + n(e.to) : '레이즈 ' + n(e.to) }));
+  function eqLine(v, L) { // 방장이 '승률 보기'를 켠 방: 내 차례에 승률(상대 범위 추정)
+    if (!O.set.eq || !L || !v.hand || v.hand.over) return '';
+    const key = v.handNo + '-' + (v.log || []).length;
+    if (O.eqv && O.eqv.key === key) return `<div class="eq">내 승률 <b>${Math.round(O.eqv.e * 100)}%</b>${O.eqv.need ? ` · 콜에 필요한 확률 <b>${Math.round(O.eqv.need * 100)}%</b>` : ''}</div>`;
+    if (O.eqBusy !== key) {
+      O.eqBusy = key;
+      setTimeout(() => {
+        try {
+          const M = me(); let st;
+          if (O.isHost) st = AI.__sanitize(H.st, HOST);
+          else { if (!Gs.view || !Gs.view.snap || !Gs.cards) { O.eqBusy = null; return; } st = JSON.parse(JSON.stringify(Gs.view.snap)); st.hand.players[M].cards = Gs.cards.slice(); }
+          const p = analyze({ st, me: M, line: logLine(v.log), nm: who, no: v.handNo });
+          O.eqv = { key, e: p.eq.e, need: p.eq.need }; draw();
+        } catch (e) { if (window.__mockNet) (window.__decErr = window.__decErr || []).push(String(e && e.stack || e)); }
+      }, 30);
+    }
+    return '<div class="eq">내 승률 계산 중…</div>';
+  }
   function noteDecision(a) {
     try {
       const v = viewNow(); if (!v || !v.hand || v.hand.over) return;
@@ -4562,6 +4587,9 @@ const OL = (() => {
     root.querySelectorAll('[data-ost]').forEach((b) => (b.onclick = () => { O.set.stack = +b.dataset.ost; draw(); }));
     root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; if (O.set.per === 6) O.set.stack = 40000; draw(); }));
     root.querySelectorAll('[data-otm]').forEach((b) => (b.onclick = () => { O.set.time = +b.dataset.otm; draw(); }));
+    const oeq = root.querySelector('#oeqt'), ork = root.querySelector('#orkt');
+    if (oeq) oeq.onchange = () => { O.set.eq = oeq.checked; };
+    if (ork) ork.onchange = () => { O.set.rk = ork.checked; };
     root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.hist = O.raise.hist || []; O.raise.hist.push(O.raise.to); O.raise.to = +b.dataset.oto; draw(); }));
     root.querySelectorAll('[data-obp]').forEach((b) => (b.onclick = () => { if (!L || !O.raise) return; betApply(O.raise, L, v.hand, b.dataset.obp); draw(); }));
     root.querySelectorAll('[data-a=rclose]').forEach((b) => (b.onclick = () => { O.rankOpen = false; rkClosed(); draw(); }));
