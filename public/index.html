@@ -95,6 +95,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .mseat{position:absolute;width:80px;background:var(--panel);border-radius:14px;padding:6px 6px 4px;box-shadow:0 2px 10px rgba(29,35,48,.1);text-align:center;z-index:2}
 .mseat.turn{box-shadow:0 0 0 3px var(--coral),0 0 0 6px rgba(194,58,90,.2)}.mseat.dim{opacity:.45}
 .mnm{font-size:12px;color:var(--sub);font-weight:600}.mstk{font-weight:800;color:var(--coral);font-size:15px}
+.card.peek{outline:2px dashed var(--coral);outline-offset:1px}.pkb{font-size:13px}
 .mcards{display:flex;justify-content:center;gap:2px;min-height:4px}.card.mini2{width:24px;height:34px;font-size:11px;border-radius:4px;animation:none}
 .dmini{display:inline-block;background:#1d2330;color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;line-height:16px}
 .table.multi .board .card{width:min(40px,9vw);height:calc(min(40px,9vw) * 1.4);font-size:15px}.table.multi .board{gap:4px}
@@ -194,7 +195,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-19T11:30";
+window.__APPV="2026-12-19T12:08";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2910,7 +2911,7 @@ function render() {
   S.roOn = roOn;
   const L = !h.over && h.toAct === ME ? G.legalActions(st) : null;
   const lvNo = h.level, inLv = (st.handNo - 1) % S.per, left = S.per - inLv, capped = S.per === 6 && lvNo >= 8; // 빠른 핸드 마지막 단계
-  const showOpp = h.over && h.result.showdown;
+  const showOpp = h.over && h.result.showdown, peek = h.over && S.screen === 'game' && !S.roOn && (S.peekUntil || 0) > Date.now();
   const winSeats = h.over && !roOn ? h.result.pots.flatMap((p) => p.winners) : [];
   const BOT = 1, multi = S.np > 2;
   const ob = h.over || multi ? 0 : h.players[BOT].bet, mb = h.over || multi ? 0 : h.players[ME].bet;
@@ -2918,7 +2919,8 @@ function render() {
   const multiSeats = () => st.seats.map((sv, i) => {
     if (i === ME) return '';
     const k = (i - ME + S.np) % S.np, p = h.players[i], out = sv.out && !roOn, fold = p && p.folded; // 런아웃 중엔 탈락을 아직 안 보여 줌
-    const cards = !p ? '' : (h.over && h.result.showdown && h.result.hands.some((x) => x.seat === i)) ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : fold ? '' : back('mini2') + back('mini2');
+    const shownI = h.over && h.result.showdown && h.result.hands.some((x) => x.seat === i);
+    const cards = !p ? '' : shownI || peek ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : '') + (shownI ? '' : ' peek'))).join('') : fold ? '' : back('mini2') + back('mini2');
     return `<div class="mseat ${h.toAct === i && !h.over ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${POS[k]}">
       <div class="mnm">${nameOf(i)}${h.button === i ? ' <span class="dmini">D</span>' : ''}</div>
       <div class="mstk">${out ? '탈락' : n(FX.stackShown(ro, h, i, sv.stack))}</div>
@@ -2938,7 +2940,7 @@ function render() {
     ${multi ? multiSeats() : `<div class="seat opp ${h.toAct === BOT && !h.over ? 'turn' : ''}"><div class="ava">AI</div>
       <div><div class="nm">${S.screen === 'quiz' ? '' : LV[S.level][0] + ' '}AI</div><div class="stk">${n(FX.stackShown(ro, h, BOT, st.seats[BOT].stack))}</div>
       <div class="bubble">${S.thinking === BOT ? '생각 중…' : esc(S.last[BOT] || (h.players[BOT].folded ? '폴드' : ''))}</div></div></div>
-    <div class="hole">${showOpp ? h.players[BOT].cards.map((c) => card(c, winSeats.includes(BOT) ? 'win' : '')).join('') : h.players[BOT].folded ? '' : back(fresh ? 'new' : '') + back(fresh ? 'new' : '')}</div>
+    <div class="hole">${showOpp || (peek && h.players[BOT]) ? h.players[BOT].cards.map((c) => card(c, (winSeats.includes(BOT) ? 'win' : '') + (showOpp ? '' : ' peek'))).join('') : h.players[BOT].folded ? '' : back(fresh ? 'new' : '') + back(fresh ? 'new' : '')}</div>
     <div class="dbtn" style="${h.button === BOT ? 'top:10px;right:22%' : 'bottom:6px;right:22%'}">D</div>`}
     <div class="mid">${ob ? `<div class="chip">${chipPile(ob)}${n(ob)}</div>` : '<div class="chip" style="visibility:hidden">0</div>'}<div class="pot">${chipPile(potOf(h) - (h.over ? 0 : ob + mb), 10)}팟 <b>${n(potOf(h) - (h.over ? 0 : ob + mb))}</b></div>
       <div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i], i >= seenB ? 'new' : '')) : '<div class="card slot"></div>')).join('')}</div>${mb ? `<div class="chip">${chipPile(mb)}${n(mb)}</div>` : ''}</div>
@@ -3026,12 +3028,15 @@ function bindRaiseBar() {
   };
   stepDrag(vt, () => { const L = G.legalActions(S.st); return [raiseMin(L), L.maxRaiseTo]; }, () => S.raise.to, set, null, null, () => Math.max(100, Math.round(S.st.hand.bb / 200) * 100));
 }
+const PEEK_MS = 5000; // 핸드 끝난 뒤 AI 패 보기 시간
+const peekLeft = (until) => Math.max(0, Math.ceil((until - Date.now()) / 1000));
+function peekStart(obj, redraw) { obj.peekUntil = Date.now() + PEEK_MS; const t = () => { redraw(); if (Date.now() < obj.peekUntil) setTimeout(t, 250); }; t(); }
 function controls(L, h) {
   if (h.over && S.roOn) return '<div class="note" style="font-size:15px;color:var(--ink)">카드를 펼치는 중…</div><div class="row"><button class="btn call" disabled>잠깐만요</button></div>';
   if (h.over) {
     const r = S.result;
     return `<div class="note" style="font-size:15px;color:var(--ink)">${esc(r.msg)} · <b style="color:${r.net >= 0 ? '#1f8a5b' : 'var(--coral)'}">${r.net >= 0 ? '+' : ''}${n(r.net)}</b></div>
-      <div class="row"><button class="pill" data-a="review">복기 보기</button>${S.st.finished ? '' : '<button class="btn raise" data-a="next">다음 핸드</button>'}</div>`;
+      <div class="row"><button class="pill" data-a="review">복기 보기</button><button class="pill pkb" data-a="peek">${peekLeft(S.peekUntil || 0) ? `AI 패 ${peekLeft(S.peekUntil)}초` : 'AI 패 보기'}</button>${S.st.finished ? '' : '<button class="btn raise" data-a="next">다음 핸드</button>'}</div>`;
   }
   if (!L) return `<div class="note">${S.thinking ? 'AI가 생각하는 중이에요' : ''}</div><div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
   if (S.raise) return betPad(S.raise, L, 'bp') + `<div class="row"><button class="btn fold" data-a="cancel">취소</button><button class="btn raise" data-a="confirm" id="cf">${raiseLabel(L, h)}</button></div>`;
@@ -3047,7 +3052,8 @@ function bind() {
     else if (a === 'raise') { S.raise = { to: raiseMin(L) }; render(); }
     else if (a === 'cancel') { S.raise = null; render(); }
     else if (a === 'confirm') act({ type: 'raise', to: S.raise.to });
-    else if (a === 'next') nextHand();
+    else if (a === 'next') { S.peekUntil = 0; nextHand(); }
+    else if (a === 'peek') { if (S.screen === 'game') peekStart(S, render); }
     else if (a === 'review') { S.prev = S.screen; S.screen = 'review'; render(); }
     else if (a === 'close') { if (S.prev === 'online' && S.recBak) { Object.assign(S, S.recBak); S.recBak = null; S.recView = false; S.prev = 'online'; } S.screen = S.prev || 'game'; render(); }
     else if (a === 'rank') { S.rankOpen = true; rkOpened(); render(); const r = $app.querySelector('.rkrow.on'); if (r) r.scrollIntoView({ block: 'center' }); }
@@ -4178,6 +4184,7 @@ const OL = (() => {
         v.legal = h && !h.over && h.toAct === GUEST ? G.legalActions(st) : null;
         v.places = st.seats.map((x) => x.place || 0); v.log = h ? h.log : [];
         v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid; v.kicked = st.kicked || [];
+        v.aiCards = h && h.over ? h.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; // AI 패 보기용
         v.snap = h && !h.over && h.toAct === GUEST ? AI.__sanitize(st, -1) : null; // 친구 휴대폰이 자기 결정 채점에 씀(패·덱 없음)
       }
       saveLive();
@@ -4291,7 +4298,7 @@ const OL = (() => {
   function viewNow() { // 내 눈에 보이는 상태
     if (O.isHost) {
       const st = H.st; if (!st) return null;
-      const v = G.publicView(st, HOST); v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt;
+      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt;
       v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.kicked = st.kicked || [];
       return v;
     }
@@ -4344,7 +4351,8 @@ const OL = (() => {
     const seats = v.seats.map((sv, i) => {
       if (i === M) return '';
       const k = (i - M + NP) % NP, p = h.players[i], fold = p && p.folded, out = sv.out && !roOn; // 런아웃 중엔 탈락을 아직 안 보여 줌
-      const cards = !p || fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
+      const pk = h.over && !roOn && O.peekFor === v.handNo && (O.peekUntil || 0) > Date.now() && v.aiCards && v.aiCards[i] && !p.cards ? v.aiCards[i] : null;
+      const cards = !p ? '' : pk ? pk.map((c) => card(c, 'mini2 peek')).join('') : fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
       const turn = !h.over && h.toAct === i;
       const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? `${secs}초` : '생각 중…') : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
       return `<div class="mseat ${NP === 10 ? 'ten' : ''} ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${NP === 10 ? pos10(k) : POS[k]}">
@@ -4367,7 +4375,7 @@ const OL = (() => {
       : rbLeft > 0 ? `<div class="row"><button class="btn raise" data-oa="rebuy">리바인 (${n(O.set.stack)}칩 · ${rbLeft}번 남음)</button></div>${v.rbWait ? `<div class="note">${Math.max(0, Math.ceil((v.rbWait - Date.now()) / 1000))}초 안에 안 하면 게임이 끝나요</div>` : ''}` : '';
     const ctl = (() => {
       if (h.over && roOn) return '<div class="note" style="font-size:14px;color:var(--ink)">카드를 펼치는 중…</div>';
-      if (h.over) return `<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
+      if (h.over) return `<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${v.aiCards && v.aiCards.some((x) => x) ? `<div class="row"><button class="pill pkb" data-oa="peek">${O.peekFor === v.handNo && peekLeft(O.peekUntil || 0) ? `AI 패 ${peekLeft(O.peekUntil)}초` : 'AI 패 보기'}</button></div>` : ''}${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
       if (v.seats[M].out) return (rbRow || `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`) + '<div class="row"><button class="pill" data-oa="review">내 복기 보기</button><button class="pill" data-oa="analysis">전체 분석</button></div>';
       if (!L) return `<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
       if (O.raise) return betPad(O.raise, L, 'obp') + `<div class="row"><button class="btn fold" data-oa="rcancel">취소</button><button class="btn raise" data-oa="rconfirm" id="ocf">${rLabel(L, h)}</button></div>`;
@@ -4493,6 +4501,7 @@ const OL = (() => {
       else if (a === 'call') act({ type: L.canCheck ? 'check' : 'call' });
       else if (a === 'raise') { O.raise = { to: rMin(L) }; draw(); }
       else if (a === 'rcancel') { O.raise = null; draw(); }
+      else if (a === 'peek') { const vv = viewNow(); if (vv) { O.peekFor = vv.handNo; peekStart(O, draw); } }
       else if (a === 'rank') { O.rankOpen = true; rkOpened(); draw(); const r = document.querySelector('.rkrow.on'); if (r) r.scrollIntoView({ block: 'center' }); }
       else if (a === 'rconfirm') act({ type: 'raise', to: O.raise.to });
       else if (a === 'review' || a === 'analysis') openReview(a);
