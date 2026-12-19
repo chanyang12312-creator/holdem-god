@@ -182,6 +182,12 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .card.back{background:var(--back,var(--coral) repeating-linear-gradient(45deg,rgba(255,255,255,.2) 0 3px,transparent 3px 7px))}
 .vs.inrow{background:var(--line)}.vt::before{background:var(--line)}
 .hero h1{font-family:var(--display,inherit);text-shadow:var(--glow,none)}html[data-theme] .hero h1{font-weight:400;font-size:40px;letter-spacing:1px}html[data-theme=neon] .hero h1{color:#fff}
+.mtop{display:flex;justify-content:space-between;align-items:center;margin:10px 14px 0}.mtop>div{display:flex;gap:8px}
+.mic{width:40px;height:40px;border-radius:50%;border:1px solid var(--slate);background:var(--panel);color:var(--slate);display:grid;place-items:center;padding:0}
+.mmenu{margin:10px 16px 16px;display:flex;flex-direction:column;gap:9px}
+.mrow{display:flex;align-items:center;gap:12px;min-height:56px;padding:9px 12px;border-radius:14px;background:var(--panel);border:1.5px solid rgba(128,128,128,.22);color:var(--ink);font-size:16px;font-weight:700;text-align:left}
+.mrow .mci{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none}.mrow .mar{margin-left:auto;opacity:.45;font-size:18px}
+.shead{display:flex;align-items:center;gap:8px}.shead h2{margin:0!important;flex:1;text-align:center;font-size:17px!important;color:var(--ink)!important}.shead .mic{flex:none}.shead::after{content:'';width:40px}
 .hlogo{width:76px;height:76px;margin:6px auto 6px;border-radius:50%;display:grid;place-items:center;background:var(--panel);border:3px solid var(--coral);box-shadow:0 6px 16px rgba(0,0,0,.18)}
 .hchips{display:flex;justify-content:center;margin:6px 0 2px}.hchips svg{margin-left:-8px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
 .looks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.looks button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:12px;font-weight:700;min-height:44px}.looks button[aria-pressed=true]{border-color:var(--coral);background:var(--coral3)}
@@ -197,7 +203,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-19T12:08";
+window.__APPV="2026-12-19T16:31";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -3064,14 +3070,19 @@ function bind() {
     else if (a === 'analysis') { if (S.screen !== 'review') S.prev = S.screen; S.screen = 'analysis'; render(); }
     else if (a === 'again') newGame();
     else if (a === 'home') { if (S.recBak) { Object.assign(S, S.recBak); S.recBak = null; } S.recView = false; S.screen = 'start'; render(); }
-    else if (a === 'start') newGame();
+    else if (a === 'start') { if (HMH.v) { HMH.v = false; try { history.back(); } catch (e) {} } S.home = 'menu'; newGame(); }
     else if (a === 'quitask') { S.quitAsk = true; render(); }
     else if (a === 'quitno') { S.quitAsk = false; render(); }
     else if (a === 'quityes') { S.quitAsk = false; S.tok = (S.tok || 0) + 1; S.raise = null; S.thinking = false; S.gid = -1; S.screen = 'start'; render(); }
     else if (a === 'look') { S.lookOpen = true; render(); }
+    else if (a === 'sound') { S.soundOpen = true; render(); }
+    else if (a === 'soundx') { S.soundOpen = false; render(); }
+    else if (a === 'homeai') homeGo('ai');
+    else if (a === 'homeprac') homeGo('prac');
+    else if (a === 'homeback') homeBack();
     else if (a === 'lookx') { S.lookOpen = false; render(); }
-    else if (a === 'quiz') QZ.open('post');
-    else if (a === 'pfq') QZ.open('pf');
+    else if (a === 'quiz') { S.home = 'menu'; HMH.v = false; QZ.open('post'); }
+    else if (a === 'pfq') { S.home = 'menu'; HMH.v = false; QZ.open('pf'); }
     else if (a === 'olresume') OL.resume();
     else if (a === 'olback') OL.back();
     else if (a === 'online') { S.screen = 'online'; render(); }
@@ -3101,6 +3112,21 @@ function bind() {
   if (sd) sd.onchange = () => { S.sound = sd.checked; save(); };
   if (ms) ms.onchange = () => { S.music = ms.checked; save(); };
 }
+const MIC = { // 메인 화면 아이콘(선 그림)
+  look: '<path d="M12 3a9 9 0 1 0 0 18c1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.4-.7-.4-1.1 0-.9.7-1.6 1.6-1.6H16a5 5 0 0 0 5-5C21 6.6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  rules: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7M8 11h7"/>',
+  sound: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  ai: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 16.5h6"/>',
+  online: '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 5.8"/>',
+  prac: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.5 9 2.5 12 0v-5"/>',
+  rec: '<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.7"/><path d="M4 4v4.7h4.7M12 8v4l3 2"/>',
+};
+const micon = (k, sz = 20) => `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MIC[k]}</svg>`;
+// 메인 화면 → 세부 화면(AI 대전·연습): 휴대폰 뒤로 가기로 메인에 돌아옴
+const HMH = { v: false };
+function homeGo(where) { S.home = where; if (where !== 'menu') { try { history.pushState({ hm: 1 }, ''); HMH.v = true; } catch (e) {} } render(); }
+function homeBack() { if (HMH.v) { try { history.back(); return; } catch (e) {} } S.home = 'menu'; render(); }
 function renderStart() {
   const seg = (key, items, cur) => `<div class="seg">${items.map(([v, t]) => `<button data-${key}="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
   const deco = CHIP_DEN.slice(0, 4).reverse().map(([v, c1, c2, c3]) => chipSvg(v, c1, c2, 17, c3)).join('');
@@ -3109,11 +3135,14 @@ function renderStart() {
     <h3 style="margin:0;font-size:14px;color:var(--sub)">칩 스킨</h3><div class="looks">${Object.entries(CHIP_SKINS).map(([k, s]) => `<button data-skin="${k}" aria-pressed="${LOOK.chip === k}"><span class="swc">${s.d.slice(2).reverse().map(([v, c1, c2, c3]) => chipSvg(v, c1, c2, 9, c3)).join('')}</span>${s.n}</button>`).join('')}</div>
     <div class="note">칩은 100 · 500 · 1K · 5K · 10K · 50K 여섯 가지예요. 고른 모양은 이 휴대폰에 저장돼요.</div>
     <button class="btn raise" data-a="lookx">닫기</button></div></div>`;
-  $app.innerHTML = `<div class="hero"><div class="hlogo"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13a4 4 0 0 0 7 2.6V17l-2 5h6l-2-5v-1.4A4 4 0 0 0 20 13c0-4-5-7-8-11z" fill="var(--coral)"/></svg></div><h1>홀덤의 신</h1><p>AI와 텍사스 홀덤 대결</p><div class="hchips">${deco}</div></div>
-  <div class="setup">
-    <div style="display:flex;gap:8px"><button class="pill" data-a="look">꾸미기 · 테마 ${THEMES[LOOK.theme]} · 칩 ${CHIP_SKINS[LOOK.chip].n}</button><button class="pill" data-a="rules" style="flex:none;padding:0 16px">규칙</button></div>
-    ${OL.leftInfo() ? `<button class="btn raise" data-a="olback">온라인 게임으로 돌아가기 (${esc(OL.leftInfo().code)}) · 5분 안에</button>` : ''}
-    ${!OL.leftInfo() && OL.liveInfo() ? `<button class="btn raise" data-a="olresume">진행 중인 온라인 게임 이어하기 (${esc(OL.liveInfo().code)})</button>` : ''}
+  const home = S.home || 'menu';
+  const sound = !S.soundOpen ? '' : `<div class="ov" data-a="soundx"><div class="panel" role="dialog" aria-label="소리" onclick="event.stopPropagation()"><h2>소리</h2>
+    <div class="tg2"><label class="tg">효과음 <input type="checkbox" id="sdt" ${S.sound !== false ? 'checked' : ''}></label><label class="tg">배경음악 <input type="checkbox" id="mst" ${S.music !== false ? 'checked' : ''}></label></div>
+    <button class="btn raise" data-a="soundx">닫기</button></div></div>`;
+  const row = (a, ic, col, t) => `<button class="mrow" data-a="${a}"><span class="mci" style="background:${col}22;color:${col}">${micon(ic)}</span>${t}<span class="mar">›</span></button>`;
+  let body;
+  if (home === 'ai') body = `<div class="setup">
+    <div class="shead"><button class="mic" data-a="homeback" aria-label="뒤로">${micon('back')}</button><h2>AI 대전</h2></div>
     <h2>난이도</h2>
     ${seg('lv', Object.entries(LV).filter(([k]) => k !== 'bluffer' || S.np === 6).map(([k, [t]]) => [k, t]), S.level)}
     <div class="desc">${LV[S.level][1]}</div>
@@ -3126,12 +3155,25 @@ function renderStart() {
     ${S.per === 6 ? `<div class="desc">6핸드마다 100/200 → 200/400 → 300/600 → 500/1000 → 1000/2000 → 1500/3000 → 2500/5000 → 5000/10000 → 15000/30000(여기서 멈춤)</div>` : ''}
     <label class="tg">게임 중에도 내 승률 보기 (연습용) <input type="checkbox" id="eqt" ${S.showEq ? 'checked' : ''}></label>
     <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="rkt" ${S.showRank ? 'checked' : ''}></label>
-    <div class="tg2"><label class="tg">효과음 <input type="checkbox" id="sdt" ${S.sound !== false ? 'checked' : ''}></label><label class="tg">배경음악 <input type="checkbox" id="mst" ${S.music !== false ? 'checked' : ''}></label></div>
     <div class="note">블라인드 100/200부터 · 시간 제한 없음 · AI는 내 패를 못 봐요</div>
     <button class="btn raise" data-a="start">시작</button>
-    <div class="row"><button class="btn call" data-a="online">온라인 (2명 + AI 4명)</button></div>
-    <div class="row"><button class="btn call" data-a="pfq">프리플랍 연습</button><button class="btn call" data-a="quiz">문제 풀기</button></div><div class="row"><button class="btn call" data-a="records">지난 기록</button></div>
-  </div>${look}${S.rulesOpen ? rulesPanel() : ''}`;
+  </div>`;
+  else if (home === 'prac') body = `<div class="setup">
+    <div class="shead"><button class="mic" data-a="homeback" aria-label="뒤로">${micon('back')}</button><h2>연습</h2></div>
+    <button class="btn call" data-a="pfq">프리플랍 연습</button>
+    <button class="btn call" data-a="quiz">문제 풀기</button>
+  </div>`;
+  else body = `<div class="mmenu">
+    ${OL.leftInfo() ? `<button class="btn raise" data-a="olback">온라인 게임으로 돌아가기 (${esc(OL.leftInfo().code)}) · 5분 안에</button>` : ''}
+    ${!OL.leftInfo() && OL.liveInfo() ? `<button class="btn raise" data-a="olresume">진행 중인 온라인 게임 이어하기 (${esc(OL.liveInfo().code)})</button>` : ''}
+    ${row('homeai', 'ai', '#c4374f', 'AI 대전')}
+    ${row('online', 'online', '#2a6fb0', '온라인')}
+    ${row('homeprac', 'prac', '#1d8a5b', '연습')}
+    ${row('records', 'rec', '#5e5e5e', '지난 기록')}
+  </div>`;
+  $app.innerHTML = `<div class="mtop"><button class="mic" data-a="look" aria-label="꾸미기">${micon('look')}</button><div><button class="mic" data-a="rules" aria-label="규칙">${micon('rules')}</button><button class="mic" data-a="sound" aria-label="소리">${micon('sound')}</button></div></div>
+  <div class="hero"><div class="hlogo"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13a4 4 0 0 0 7 2.6V17l-2 5h6l-2-5v-1.4A4 4 0 0 0 20 13c0-4-5-7-8-11z" fill="var(--coral)"/></svg></div><h1>홀덤의 신</h1><p>AI와 텍사스 홀덤 대결</p><div class="hchips">${deco}</div></div>
+  ${body}${look}${sound}${S.rulesOpen ? rulesPanel() : ''}`;
   $app.querySelectorAll('[data-theme]').forEach((b) => (b.onclick = () => { LOOK.theme = b.dataset.theme; applyLook(); render(); }));
   $app.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => { LOOK.chip = b.dataset.skin; CHIP_DEN = CHIP_SKINS[LOOK.chip].d; applyLook(); render(); }));
   bind();
@@ -3196,7 +3238,7 @@ function rulesPanel() {
     <button class="btn call" data-a="rclose">닫기</button></div></div>`;
 }
 // 족보표가 열려 있을 때 휴대폰 뒤로 가기 = 족보표 닫기
-window.addEventListener('popstate', () => { const b = document.querySelector('.rkov [data-a=rclose]'); if (b) { RKH.v = false; b.click(); } });
+window.addEventListener('popstate', () => { const b = document.querySelector('.rkov [data-a=rclose]'); if (b) { RKH.v = false; b.click(); return; } if (S.screen === 'start' && S.home && S.home !== 'menu') { HMH.v = false; S.home = 'menu'; S.soundOpen = false; render(); } });
 const RKH = { v: false };
 function rkOpened() { try { history.pushState({ rk: 1 }, ''); RKH.v = true; } catch (e) {} }
 function rkClosed() { if (RKH.v) { RKH.v = false; try { history.back(); } catch (e) {} } }
