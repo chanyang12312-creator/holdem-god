@@ -33,6 +33,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .prog{height:5px;border-radius:3px;background:var(--felt);margin:6px 24px 0}.prog i{display:block;height:100%;border-radius:3px;background:var(--coral2);transition:width .4s}
 .table{position:relative;flex:1;min-height:170px;margin:10px 14px}
 .app:has(> .table){height:100dvh;min-height:0;overflow:hidden}
+.app:has(> .table)>.sheet{flex-shrink:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}.qnav{position:sticky;bottom:0;background:var(--panel);padding:8px 0 2px;z-index:2} /* 설명이 길어도 '다음 문제' 버튼이 항상 보이게 */
 .vs{position:absolute;right:0;top:50%;transform:translateY(-50%);height:min(240px,72%);width:44px;border-radius:22px;background:color-mix(in srgb,var(--panel) 55%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);box-shadow:0 1px 6px rgba(0,0,0,.15);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;z-index:4;touch-action:none;user-select:none}
 .vs.inrow{position:relative;right:auto;top:auto;transform:none;height:140px;padding:4px 0;margin-left:auto;flex:none;background:#f4f7f9;box-shadow:none}
 .vs.inrow .vt{margin:4px 0}
@@ -204,7 +205,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-19T16:52";
+window.__APPV="2026-12-19T17:29";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -3599,7 +3600,7 @@ const QZ = (() => {
       <div class="seg qtab">${tabs}</div>
       <div class="qtbl">${rows}</div>
       <div class="qhint">${hint.join(' · ')}<br>${why}<br>'평균 ~칩 손해'는 같은 상황을 아주 많이 했을 때 가장 좋은 선택보다 평균적으로 잃는 칩이에요.</div></div>
-      <div class="row"><button class="btn fold" data-qa="quit">그만하기</button><button class="btn raise" data-qa="next">${Q.i + 1 >= Q.list.length ? '결과 보기' : '다음 문제'}</button></div>`;
+      <div class="row qnav"><button class="btn fold" data-qa="quit">그만하기</button><button class="btn raise" data-qa="next">${Q.i + 1 >= Q.list.length ? '결과 보기' : '다음 문제'}</button></div>`;
   }
   // 프리플랍 연습 채점: 솔버 정답 + 빅블라인드 단위 손해 (보낸 앱처럼 막대 두 개)
   function pfResult(L) {
@@ -3618,7 +3619,7 @@ const QZ = (() => {
       <div class="pfl"><span>솔버 <small>${actName(bestO, L)}</small></span><b>0 BB</b></div><div class="pfb"><i style="width:100%;background:#4d9e7a"></i></div></div>
       <div class="qtbl">${rows}</div>
       <div class="qhint">내 시작 패: 상위 ${handTop(h.players[ME].cards)}% · 칩 깊이 ${eff}빅블라인드${toCall > 0 ? ' · 콜에 필요한 이길 확률 ' + need + '%' : ''}<br>솔버: 모두가 서로 가장 잘 맞선다고 보고 계산한 정답이에요. 'BB'는 빅블라인드 몇 개만큼 평균적으로 손해 보는지예요.</div></div>
-      <div class="row"><button class="btn fold" data-qa="quit">그만하기</button><button class="btn raise" data-qa="next">${Q.i + 1 >= Q.list.length ? '결과 보기' : '다음 문제'}</button></div>`;
+      <div class="row qnav"><button class="btn fold" data-qa="quit">그만하기</button><button class="btn raise" data-qa="next">${Q.i + 1 >= Q.list.length ? '결과 보기' : '다음 문제'}</button></div>`;
   }
   function menu() {
     const loc = loadLocal(), hist = (Q.hist || loc.hist || []).slice(0, 5);
@@ -4008,7 +4009,7 @@ function renderRecords() {
 // 친구는 rooms/<코드>/req/g 문서에 입장·준비·행동을 씀.
 const OL = (() => {
   const HOST = 0; let GUEST = 3, NP = 6;
-  const setNP = (np) => { NP = np === 10 ? 10 : 6; GUEST = NP === 10 ? 5 : 3; }; // 친구는 맞은편 자리
+  const setNP = (np) => { NP = np === 10 ? 10 : np === 2 ? 2 : 6; GUEST = NP === 10 ? 5 : NP === 2 ? 1 : 3; }; // 친구는 맞은편 자리(1:1은 AI 없음)
   const O = { phase: 'menu', err: '', code: '', isHost: false, set: { lv: 'god', stack: 15000, per: 10, time: 30, np: 6, eq: false, rk: true }, raise: null };
   let net = null, unsub = [], key = null, myKeys = null, loopT = null, timerT = null;
 
@@ -4146,7 +4147,7 @@ const OL = (() => {
     }
     H.seq++;
     const s = h.toAct;
-    if (isHuman(s)) { H.deadline = Date.now() + ((s === GUEST && guestGone()) || (s === HOST && hostGone()) ? 1500 : O.set.time * 1000); H.thinking = -1; publish(); return; }
+    if (isHuman(s)) { H.deadline = Date.now() + ((s === GUEST && guestGone()) || (s === HOST && hostGone()) ? 1500 : (O.set.time || 600) * 1000); H.thinking = -1; publish(); return; }
     if (H.pause) { H.pendingAI = true; H.deadline = 0; H.thinking = -1; publish(); return; } // 멈춤: 돌아오면 이어서
     H.deadline = 0; H.thinking = s; publish();
     const humansIn = [HOST, GUEST].some((x) => !st.seats[x].out);
@@ -4215,12 +4216,12 @@ const OL = (() => {
     if (H.deadline && Date.now() > H.deadline && isHuman(h.toAct)) { const s = h.toAct; H.deadline = 0; doAct(s, G.timeoutAction(st)); }
   }
   // ── 나갔다 들어오기: 누가 나가 있으면 게임 전체를 멈추고 최대 5분 기다림 ──
-  const AWAY_MAX = window.__awayMax || 300000, BEAT_OLD = window.__beatOld || 25000;
+  const AWAY_MAX = window.__awayMax || 600000, BEAT_OLD = window.__beatOld || 25000;
   const guestAwayNow = () => { const r = H.req; return !!r && (!!r.away || (r.beat ? Date.now() - r.beat > BEAT_OLD : false)); };
   const guestGone = () => !!H.gAwaySince && guestAwayNow() && Date.now() - H.gAwaySince >= AWAY_MAX;
   const hostGone = () => !!H.hAwaySince && (H.hostAway || H.hostLeft) && Date.now() - H.hAwaySince >= AWAY_MAX;
-  function forceOuts() { // 5분 넘게 나가 있으면 탈락(핸드 사이에)
-    const st = H.st;
+  function forceOuts() { // (예전: 5분 넘게 나가 있으면 탈락) 지금은 탈락시키지 않음
+    const st = H.st; if (st) return;
     for (const [s, g] of [[GUEST, guestGone()], [HOST, hostGone()]]) {
       if (!g || st.seats[s].out) continue;
       st.seats[s].stack = 0; st.seats[s].out = true; st.seats[s].place = st.seats.filter((x) => !x.out).length + 1;
@@ -4236,6 +4237,7 @@ const OL = (() => {
     if (hostOff && !H.st.seats[HOST].out) { if (!H.hAwaySince) H.hAwaySince = now; if (now - H.hAwaySince < AWAY_MAX) who = 'host'; } else H.hAwaySince = 0;
     if (!H.st.seats[GUEST].out && guestAwayNow()) { if (!H.gAwaySince) H.gAwaySince = now; if (!who && now - H.gAwaySince < AWAY_MAX) who = 'guest'; }
     else H.gAwaySince = 0;
+    who = null; // 누가 다른 앱에 가 있어도 게임을 멈추지 않음(내 차례면 시간만 흐름)
     const was = H.pause;
     if (who && !was) { H.pause = { who, since: now }; publish(); }
     else if (who && was && was.who !== who) { H.pause = { who, since: was.since }; publish(); }
@@ -4395,15 +4397,15 @@ const OL = (() => {
   function draw() { if (S.screen === 'online' && !(O.raise && O.dragging)) appRender(); }
   function renderMenu() {
     const seg = (key, items, cur) => `<div class="seg">${items.map(([v, t]) => `<button data-o${key}="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
-    return `<div class="hero"><h1>홀덤의 신</h1><p>온라인 · 2명 + AI ${(O.set.np || 6) - 2}명</p></div><div class="setup">
+    return `<div class="hero"><h1>홀덤의 신</h1><p>온라인 · ${O.set.np === 2 ? '친구와 1:1' : `2명 + AI ${(O.set.np || 6) - 2}명`}</p></div><div class="setup">
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}
       <h2>방 만들기 (방장)</h2>
-      <h2>인원</h2>${seg('np', [[6, '6인 (AI 4명)'], [10, '10인 (AI 8명)']], O.set.np || 6)}
-      <h2>AI 실력</h2>${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), O.set.lv)}
+      <h2>인원</h2>${seg('np', [[2, '1:1 (AI 없음)'], [6, '6인 (AI 4명)'], [10, '10인 (AI 8명)']], O.set.np || 6)}
+      ${O.set.np === 2 ? '' : `<h2>AI 실력</h2>${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), O.set.lv)}`}
       <h2>시작 칩</h2>${O.set.per === 6 ? seg('st', [[40000, '40,000 (빠른 핸드는 고정)']], 40000) : seg('st', [[15000, '15,000'], [40000, '40,000']], O.set.stack)}
       <h2>블라인드가 오르는 간격</h2>${seg('per', [[6, '빠른 핸드'], [10, '10핸드'], [20, '20핸드'], [30, '30핸드']], O.set.per)}
       ${O.set.per === 6 ? `<div class="desc">6핸드마다 100/200 → 200/400 → 300/600 → 500/1000 → 1000/2000 → 1500/3000 → 2500/5000 → 5000/10000 → 15000/30000(여기서 멈춤)</div>` : ''}
-      <h2>행동 시간</h2>${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초']], O.set.time)}
+      <h2>행동 시간</h2>${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초'], [0, '무제한']], O.set.time)}${O.set.time ? '' : '<div class="desc">무제한이어도 한 차례에 10분이 지나면 체크(못 하면 폴드)로 넘어가요</div>'}
       <h2>연습 도움 (방장과 친구 모두 똑같이)</h2>
       <label class="tg">게임 중에도 내 승률 보기 <input type="checkbox" id="oeqt" ${O.set.eq ? 'checked' : ''}></label>
       <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="orkt" ${O.set.rk !== false ? 'checked' : ''}></label>
@@ -4418,12 +4420,24 @@ const OL = (() => {
     const set = O.set;
     return `<div class="hero"><h1>방 코드</h1><p style="font-size:34px;font-weight:800;letter-spacing:8px;color:var(--ink)">${esc(O.code)}</p></div><div class="setup">
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}
-      <div class="note">${(set.np || 6) === 10 ? '10인' : '6인'} · AI ${(set.np || 6) - 2}명: ${LV[set.lv][0]} · 시작 칩 ${n(set.stack)} · ${set.per === 6 ? '빠른 핸드(6핸드마다 블라인드 오름)' : set.per + '핸드마다 블라인드 오름'} · 행동 ${set.time}초</div>
+      <div class="note">${set.np === 2 ? '1:1 · AI 없음' : `${(set.np || 6) === 10 ? '10인' : '6인'} · AI ${(set.np || 6) - 2}명: ${LV[set.lv][0]}`} · 시작 칩 ${n(set.stack)} · ${set.per === 6 ? '빠른 핸드(6핸드마다 블라인드 오름)' : set.per + '핸드마다 블라인드 오름'} · 행동 ${set.time ? set.time + '초' : '무제한(한 차례 최대 10분)'}</div>
       <div class="eq">방장 ${O.isHost ? '(나)' : ''} · <b>${rh ? '준비 완료' : '기다리는 중'}</b></div>
       <div class="eq">친구 ${O.isHost ? '' : '(나)'} · <b>${guestIn ? (rg ? '준비 완료' : '들어옴 · 기다리는 중') : '아직 안 들어옴'}</b></div>
       ${O.isHost && !guestIn ? '<div class="note">친구에게 이 페이지와 코드를 알려 주세요. 둘 다 준비하면 시작해요.</div>' : ''}
       <button class="btn ${O.myReady ? 'fold' : 'raise'}" data-oa="${O.myReady ? 'unready' : 'ready'}">${O.myReady ? '준비 취소' : '준비'}</button>
       <button class="btn fold" data-oa="leave">나가기</button></div>`;
+  }
+  function huTable(v, M, ro, roOn, bd, winSeats, secs) { // 온라인 1:1 탁자(AI 대전 1:1과 같은 배치)
+    const h = v.hand, o = M === HOST ? GUEST : HOST, op = h.players[o] || {}, turn = !h.over && h.toAct === o;
+    const ob = h.over ? 0 : op.bet || 0, mb = h.over ? 0 : (h.players[M] || {}).bet || 0;
+    const pot = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0) - ob - mb;
+    const status = turn ? tl(secs) : esc((v.last && v.last[o]) || (op.folded ? '폴드' : ''));
+    const hole = op.cards ? op.cards.map((c) => card(c, winSeats.includes(o) ? 'win' : '')).join('') : op.folded ? '' : '<div class="card back"></div><div class="card back"></div>'; // (여기서 back()은 온라인 '돌아오기' 함수라 쓰면 안 됨)
+    return `<div class="table ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div><div class="logo">홀덤의 신</div>${FX.bar(ro, M, who)}
+      <div class="seat opp ${turn ? 'turn' : ''}"><div class="ava">${esc(who(o)).slice(0, 2)}</div><div><div class="nm">${esc(who(o))}</div><div class="stk">${n(FX.stackShown(ro, h, o, v.seats[o].stack))}</div><div class="bubble">${status}</div></div></div>
+      <div class="hole">${hole}</div><div class="dbtn" style="${v.button === o ? 'top:10px;right:22%' : 'bottom:6px;right:22%'}">D</div>
+      <div class="mid">${ob ? `<div class="chip">${chipPile(ob)}${n(ob)}</div>` : '<div class="chip" style="visibility:hidden">0</div>'}<div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div>
+      <div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div>${mb ? `<div class="chip">${chipPile(mb)}${n(mb)}</div>` : ''}</div></div>`;
   }
   function renderGame(v) {
     const h = v.hand, M = me(), L = v.legal;
@@ -4437,7 +4451,7 @@ const OL = (() => {
       const pk = h.over && !roOn && O.peekFor === v.handNo && (O.peekUntil || 0) > Date.now() && v.aiCards && v.aiCards[i] && !p.cards ? v.aiCards[i] : null;
       const cards = !p ? '' : pk ? pk.map((c) => card(c, 'mini2 peek')).join('') : fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
       const turn = !h.over && h.toAct === i;
-      const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? `${secs}초` : '생각 중…') : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
+      const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? tl(secs) : '생각 중…') : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
       return `<div class="mseat ${NP === 10 ? 'ten' : ''} ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${NP === 10 ? pos10(k) : POS[k]}">
         <div class="mnm">${who(i)}${v.button === i ? ' <span class="dmini">D</span>' : ''}</div><div class="mstk">${out ? (v.places[i] ? v.places[i] + '등' : '탈락') : n(FX.stackShown(ro, h, i, sv.stack))}</div>
         <div class="mcards">${cards}</div>${FX.seatEq(ro, i, M)}<div class="bubble">${status}${p && p.bet && !h.over ? ' · ' + chipPile(p.bet, 6) + n(p.bet) : ''}</div></div>`;
@@ -4447,7 +4461,7 @@ const OL = (() => {
     SND.diff({ hand: v.handNo, log: v.log || [], board: bd.length, over: h.over && !roOn, myTurn: !!L && !h.over, allin: new Set(h.players.map((q, i) => (q && !q.folded && v.seats[i].stack === 0 ? i : -1)).filter((i) => i >= 0)) });
     const myName = mine && bd.length >= 3 ? E.categoryName(E.evaluate([...mine, ...bd])) : '';
     FX.allin(O.code + '-' + v.handNo, new Set(h.players.map((q, i) => (q && !q.folded && v.seats[i].stack === 0 && (!h.over || q.allIn) ? i : -1)).filter((i) => i >= 0)), who, M);
-    { const alive = v.seats.map((x, i) => (x.out ? -1 : i)).filter((i) => i >= 0); if (!h.over && alive.length === 2 && alive.includes(M) && v.handNo > 1) { const o = alive.find((i) => i !== M); FX.vs(O.code + '-' + (O.gid || ''), { name: '나', stack: v.seats[M].stack }, { name: who(o), stack: v.seats[o].stack }); } }
+    { const alive = v.seats.map((x, i) => (x.out ? -1 : i)).filter((i) => i >= 0); if (NP > 2 && !h.over && alive.length === 2 && alive.includes(M) && v.handNo > 1) { const o = alive.find((i) => i !== M); FX.vs(O.code + '-' + (O.gid || ''), { name: '나', stack: v.seats[M].stack }, { name: who(o), stack: v.seats[o].stack }); } }
     let msg = '';
     if (h.over && h.result) {
       const r = h.result, ws = [...new Set(r.pots.flatMap((p) => p.winners))];
@@ -4471,13 +4485,14 @@ const OL = (() => {
       <div style="text-align:right">${capped ? '<small>블라인드</small><b>더 안 오름</b>' : `<small>다음 단계까지</small><b>${left}핸드</b>`}</div></div>
       <div class="prog"><i style="width:${capped ? 100 : (inLv / O.set.per) * 100}%"></i></div>
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}${pauseNote(v)}<div class="note" style="font-size:11px">연결: ${net && net.live ? '서버 실시간' : ch ? '빠른 통로' + (O.isHost ? '' : ' (받은 ' + chGot + ')') : '저장소 직접 확인(1.5초마다)' + (chErr ? ' · ' + chErr : '')}${!O.isHost && Lat.last !== null ? ' · 내 행동 반영까지 ' + Lat.last.toFixed(1) + '초' : ''}</div>
-      <div class="table multi ${NP === 10 ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div>${seats}${FX.bar(ro, M, who)}
-        <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div></div></div>
+      ${NP === 2 ? huTable(v, M, ro, roOn, bd, winSeats, secs) : `<div class="table multi ${NP === 10 ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div>${seats}${FX.bar(ro, M, who)}
+        <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div></div></div>`}
       <div class="sheet"><div class="me"><div class="cards"${mine ? ` data-hid="ol-${v.handNo}" data-hc="${mine.join(',')}"` : ''}>${mine ? mine.map((c) => card(c, 'big' + (winSeats.includes(M) ? ' win' : ''))).join('') : ''}</div>
         <div class="info"><span class="nm">나 · 남은 칩${v.button === M ? ' · 버튼(D)' : ''}${h.players[M] && h.players[M].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[M].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, M, v.seats[M].stack))}${FX.seatEq(ro, M, M)}</span>
-        ${mine && O.set.rk !== false ? `<span class="rank">시작 패 169개 중 ${HR.rank(mine).r}등</span>` : ''}<span style="font-size:14px">${mine ? `<button class="rkb" data-oa="rank">현재 족보: <b>${CATS[myCat(mine, bd)][0]}</b> ⓘ</button>` : ''}${L && !h.over ? (v.pause ? ' · <b>멈춤</b>' : ` · 남은 시간 <b>${secs}초</b>`) : ''}</span></div>${O.raise && L ? rBar(L) : ''}</div>${eqLine(v, L)}${ctl}</div>${O.rankOpen ? rankPanel(mine ? myCat(mine, h.board) : -1) : ''}`;
+        ${mine && O.set.rk !== false ? `<span class="rank">시작 패 169개 중 ${HR.rank(mine).r}등</span>` : ''}<span style="font-size:14px">${mine ? `<button class="rkb" data-oa="rank">현재 족보: <b>${CATS[myCat(mine, bd)][0]}</b> ⓘ</button>` : ''}${L && !h.over ? (v.pause ? ' · <b>멈춤</b>' : ` · 남은 시간 <b>${tl(secs)}</b>`) : ''}</span></div>${O.raise && L ? rBar(L) : ''}</div>${eqLine(v, L)}${ctl}</div>${O.rankOpen ? rankPanel(mine ? myCat(mine, h.board) : -1) : ''}`;
   }
   const isHumanSeat = (i) => i === HOST || i === GUEST;
+  const tl = (sec) => (O.set.time || sec <= 60 ? `${sec}초` : '무제한');
   // 핸드가 끝나면 내 눈에 보인 것만 기록(친구가 공개 안 한 패는 안 남김)
   function recordHand(v) {
     if (!v || !v.hand || !v.hand.over || !O.hist || O.recNo === v.handNo) return;
@@ -4499,7 +4514,8 @@ const OL = (() => {
   }
   const stale = () => !O.isHost && Gs.room && Date.now() - Gs.room.beat > 30000;
   const mmss = (ms) => { const t = Math.max(0, Math.floor(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
-  function pauseNote(v) { // 멈춤 안내
+  function pauseNote(v) { // 멈춤 안내(지금은 멈추지 않으므로 표시 안 함)
+    return '';
     const red = (t) => `<div class="note" style="color:var(--coral)">${t}</div>`;
     if (O.isHost) {
       const p = H.pause;
@@ -4570,13 +4586,13 @@ const OL = (() => {
   function resave() { // 시뮬 끝나면 요약 다시 계산해서 저장
     if (!O.hist || !O.hist.length) return;
     for (const Hd of O.hist) if (Hd.dec && Hd.dec.length) Hd.sum = summary(Hd.dec);
-    REC.save({ id: O.gid, t: O.gid, mode: 'online', np: 6, level: O.set.lv, hands: O.hist.length, place: O.lastPlace || 0, net: (O.chips[O.chips.length - 1] || 0) - O.set.stack, stack: O.set.stack }, O.hist, O.chips);
+    REC.save({ id: O.gid, t: O.gid, mode: 'online', np: NP, level: O.set.lv, hands: O.hist.length, place: O.lastPlace || 0, net: (O.chips[O.chips.length - 1] || 0) - O.set.stack, stack: O.set.stack }, O.hist, O.chips);
   }
   function openReview(kind) {
     if (!O.hist || !O.hist.length) { O.err = '아직 기록된 핸드가 없어요.'; return draw(); }
     for (const Hd of O.hist) if (Hd.dec && Hd.dec.length) Hd.sum = summary(Hd.dec);
     if (!S.recBak) S.recBak = { np: S.np, stack: S.stack, level: S.level, hist: S.hist, chips: S.chips, view: S.view };
-    S.hist = O.hist; S.chips = O.chips; S.np = 6; S.stack = O.set.stack; S.level = O.set.lv; S.view = 0; S.recView = true; S.prev = 'online'; S.screen = kind === 'analysis' ? 'analysis' : 'review';
+    S.hist = O.hist; S.chips = O.chips; S.np = NP > 2 ? 6 : 2; S.stack = O.set.stack; S.level = O.set.lv; S.view = 0; S.recView = true; S.prev = 'online'; S.screen = kind === 'analysis' ? 'analysis' : 'review';
     appRender();
   }
   function act(a) { O.raise = null; noteDecision(a); if (O.isHost) humanAct(HOST, a); else guestAct(a); draw(); }
