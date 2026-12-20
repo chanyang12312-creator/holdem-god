@@ -57,13 +57,6 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .card{width:44px;height:62px;border-radius:7px;background:#fff;color:#1d2330;box-shadow:0 1px 4px rgba(0,0,0,.25);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:18px;line-height:1.05}
 .card.new{animation:deal .25s ease-out}
 .card.red{color:#c62828}.card.big{width:60px;height:84px;font-size:25px}
-.card.my{position:relative;overflow:hidden;background:#f6f0e2;color:#1d2a3a;font-family:Georgia,'Times New Roman',serif;box-shadow:inset 0 0 0 1px #c7a24e,0 1px 4px rgba(0,0,0,.3)}.card.my.red{color:#9e1b24}
-.card.my:not(.face):not(.ace)::before{content:'';position:absolute;left:21%;right:21%;top:5%;bottom:5%;border:3px double #c7a24e;border-radius:2px;pointer-events:none}
-.card.my .ma{position:absolute;inset:0;background:center/100% 100% no-repeat}
-.card.my .mp{position:absolute;left:33%;right:33%;top:15%;bottom:15%}.card.my .mp b{position:absolute;transform:translate(-50%,-50%);font-size:.5em;line-height:1}.card.my .mp b.u{transform:translate(-50%,-50%) rotate(180deg)}
-.card.my .mi{position:absolute;left:0;top:0;width:19%;padding:4% 0 2%;font-size:.5em;font-weight:700;line-height:.95;text-align:center}.card.my .mi.u{left:auto;top:auto;right:0;bottom:0;transform:rotate(180deg)}
-.card.my.face .mi{background:#efe2c6;width:16%;height:24%;border-radius:0 0 4px 0}.card.my.ace .mi{background:#f6f2e6;width:17%;height:24%;border-radius:0 0 4px 0}
-.card.my .mc{display:none}.mini .card.my>*:not(.mc),.card.my.mini2>*:not(.mc){display:none}.mini .card.my::before,.card.my.mini2::before{display:none}.mini .card.my .mc,.card.my.mini2 .mc{display:flex;flex-direction:column;align-items:center;line-height:1.05}
 .card.back{background:var(--coral) repeating-linear-gradient(45deg,rgba(255,255,255,.2) 0 3px,transparent 3px 7px);border:2px solid #fff}
 .card.slot{background:transparent;box-shadow:none;border:2px dashed rgba(61,85,96,.25);animation:none}
 .card.win{box-shadow:0 0 0 3px #1f8a5b}
@@ -199,7 +192,6 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .shead{display:flex;align-items:center;gap:8px}.shead h2{margin:0!important;flex:1;text-align:center;font-size:17px!important;color:var(--ink)!important}.shead .mic{flex:none}.shead::after{content:'';width:40px}
 .hlogo{width:76px;height:76px;margin:6px auto 6px;border-radius:50%;display:grid;place-items:center;background:var(--panel);border:3px solid var(--coral);box-shadow:0 6px 16px rgba(0,0,0,.18)}
 .hchips{display:flex;justify-content:center;margin:6px 0 2px}.hchips svg{margin-left:-8px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
-.swk{display:block;height:46px;overflow:hidden}.swk .card{transform:scale(.55);transform-origin:top center;margin:0 auto}
 .looks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.looks button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--ink);font-size:12px;font-weight:700;min-height:44px}.looks button[aria-pressed=true]{border-color:var(--coral);background:var(--coral3)}
 .sw{width:100%;height:34px;border-radius:8px;border:3px solid;box-sizing:border-box}.swc{display:flex;justify-content:center;flex-wrap:wrap;gap:1px}
 .top:has(.xbtn){gap:6px;padding:10px 12px}.top:has(.xbtn)>div{min-width:0}.top:has(.xbtn)>div:nth-child(2){flex:1}.top:has(.xbtn) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -213,7 +205,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-21T03:30";
+window.__APPV="2026-12-21T03:25";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2658,15 +2650,7 @@ const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level:
 
 const R = '23456789TJQKA', SU = ['♣', '♦', '♥', '♠'];
 const rk = (c) => (R[c >> 2] === 'T' ? '10' : R[c >> 2]);
-const PIPS = { 2: [[50, 0], [50, 100]], 3: [[50, 0], [50, 50], [50, 100]], 4: [[0, 0], [100, 0], [0, 100], [100, 100]], 5: [[0, 0], [100, 0], [50, 50], [0, 100], [100, 100]], 6: [[0, 0], [100, 0], [0, 50], [100, 50], [0, 100], [100, 100]], 7: [[0, 0], [100, 0], [50, 25], [0, 50], [100, 50], [0, 100], [100, 100]], 8: [[0, 0], [100, 0], [50, 25], [0, 50], [100, 50], [50, 75], [0, 100], [100, 100]], 9: [[0, 0], [100, 0], [0, 33], [100, 33], [50, 50], [0, 67], [100, 67], [0, 100], [100, 100]], 10: [[0, 0], [100, 0], [50, 17], [0, 33], [100, 33], [0, 67], [100, 67], [50, 83], [0, 100], [100, 100]] };
-// 올림포스 카드(꾸미기): A·K·Q·J는 그림, 2~10은 실제 카드처럼 무늬 배치. 아주 작은 카드는 글자만
-function mythCard(c, cls) {
-  const r = c >> 2, s = c & 3, su = SU[s] + '&#xFE0E;', R = rk(c), art = r === 12 ? 'A' + s : r >= 9 ? 'JQK'[r - 9] : '';
-  const mid = art ? `<i class="ma" style="background-image:url(cards/${art}.webp)"></i>` : `<i class="mp">${PIPS[r + 2].map(([x, y]) => `<b style="left:${x}%;top:${y}%"${y > 50 ? ' class="u"' : ''}>${su}</b>`).join('')}</i>`;
-  return `<div class="card my ${art ? (r === 12 ? 'ace' : 'face') : ''} ${cls} ${s === 1 || s === 2 ? 'red' : ''}">${mid}<b class="mi">${R}<br>${su}</b><b class="mi u">${R}<br>${su}</b><b class="mc">${R}<span>${su}</span></b></div>`;
-}
-const card = (c, cls = '') => LOOK.card === 'myth' ? mythCard(c, cls) : `<div class="card ${cls} ${(c & 3) === 1 || (c & 3) === 2 ? 'red' : ''}">${rk(c)}<span>${SU[c & 3]}&#xFE0E;</span></div>`;
-window.__card = (c, cls) => card(c, cls); // 시험용
+const card = (c, cls = '') => `<div class="card ${cls} ${(c & 3) === 1 || (c & 3) === 2 ? 'red' : ''}">${rk(c)}<span>${SU[c & 3]}&#xFE0E;</span></div>`;
 const back = (cls = '') => `<div class="card back ${cls}"></div>`;
 const n = (x) => x.toLocaleString('ko-KR');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -3168,7 +3152,6 @@ function renderStart() {
   const deco = CHIP_DEN.slice(0, 4).reverse().map(([v, c1, c2, c3]) => chipSvg(v, c1, c2, 17, c3)).join('');
   const look = !S.lookOpen ? '' : `<div class="ov" data-a="lookx"><div class="panel" role="dialog" aria-label="꾸미기" onclick="event.stopPropagation()"><h2>꾸미기</h2>
     <h3 style="margin:0;font-size:14px;color:var(--sub)">테마</h3><div class="looks">${Object.entries(THEMES).map(([k, t]) => { const c = { base: ['#d9eef1', '#f5a3b5'], neon: ['#3b1269', '#ff2ea6'], classic: ['#2f7a4b', '#6b4223'], pastel: ['#8fd3ff', '#ffc2da'], ocean: ['#1f8fd6', '#ffffff'] }[k]; return `<button data-theme="${k}" aria-pressed="${LOOK.theme === k}"><span class="sw" style="background:${c[0]};border-color:${c[1]}"></span>${t}</button>`; }).join('')}</div>
-    <h3 style="margin:0;font-size:14px;color:var(--sub)">카드</h3><div class="looks">${Object.entries(CARD_STYLES).map(([k, t]) => `<button data-cardst="${k}" aria-pressed="${LOOK.card === k}"><span class="swk">${k === 'myth' ? mythCard(47, 'big') : `<div class="card big">K<span>♠&#xFE0E;</span></div>`}</span>${t}</button>`).join('')}</div>
     <h3 style="margin:0;font-size:14px;color:var(--sub)">칩 스킨</h3><div class="looks">${Object.entries(CHIP_SKINS).map(([k, s]) => `<button data-skin="${k}" aria-pressed="${LOOK.chip === k}"><span class="swc">${s.d.slice(2).reverse().map(([v, c1, c2, c3]) => chipSvg(v, c1, c2, 9, c3)).join('')}</span>${s.n}</button>`).join('')}</div>
     <div class="note">칩은 100 · 500 · 1K · 5K · 10K · 50K 여섯 가지예요. 고른 모양은 이 휴대폰에 저장돼요.</div>
     <button class="btn raise" data-a="lookx">닫기</button></div></div>`;
@@ -3216,7 +3199,6 @@ function renderStart() {
   ${body}${look}${sound}${S.rulesOpen ? rulesPanel() : ''}`;
   $app.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { S.level = b.dataset.pick; if (S.level === 'bluffer') S.np = 6; save(); homeGo('aiset'); }));
   $app.querySelectorAll('[data-theme]').forEach((b) => (b.onclick = () => { LOOK.theme = b.dataset.theme; applyLook(); render(); }));
-  $app.querySelectorAll('[data-cardst]').forEach((b) => (b.onclick = () => { LOOK.card = b.dataset.cardst; applyLook(); render(); }));
   $app.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => { LOOK.chip = b.dataset.skin; CHIP_DEN = CHIP_SKINS[LOOK.chip].d; applyLook(); render(); }));
   bind();
 }
@@ -3779,10 +3761,9 @@ const CHIP_SKINS = {
   ocean: { n: '오션', d: [[50000, '#0b2e4f', '#9cc7ee', '#ffffff'], [10000, '#ffc83d', '#0b2e4f', '#0b2e4f'], [5000, '#1673d1', '#ffffff', '#ffffff'], [1000, '#22b07d', '#ffffff', '#ffffff'], [500, '#ff7a59', '#ffffff', '#ffffff'], [100, '#ffffff', '#1673d1', '#0b2e4f']] },
 };
 const THEMES = { base: '기본', neon: '네온', classic: '클래식', pastel: '파스텔', ocean: '오션' };
-const CARD_STYLES = { base: '기본', myth: '올림포스' };
-const LOOK = { theme: 'base', chip: 'base', card: 'base' };
-try { const l = JSON.parse(localStorage.getItem('hg-look') || '{}'); if (THEMES[l.theme]) LOOK.theme = l.theme; if (CHIP_SKINS[l.chip]) LOOK.chip = l.chip; if (CARD_STYLES[l.card]) LOOK.card = l.card; } catch (e) {}
-function applyLook() { if (LOOK.card === 'myth') ['A0', 'A1', 'A2', 'A3', 'K', 'Q', 'J'].forEach((k) => { new Image().src = 'cards/' + k + '.webp'; }); if (LOOK.theme === 'base') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = LOOK.theme; try { localStorage.setItem('hg-look', JSON.stringify(LOOK)); } catch (e) {} }
+const LOOK = { theme: 'base', chip: 'base' };
+try { const l = JSON.parse(localStorage.getItem('hg-look') || '{}'); if (THEMES[l.theme]) LOOK.theme = l.theme; if (CHIP_SKINS[l.chip]) LOOK.chip = l.chip; } catch (e) {}
+function applyLook() { if (LOOK.theme === 'base') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = LOOK.theme; try { localStorage.setItem('hg-look', JSON.stringify(LOOK)); } catch (e) {} }
 applyLook();
 let CHIP_DEN = CHIP_SKINS[LOOK.chip].d;
 const chipFmt = (v) => (v >= 1000 ? v / 1000 + 'K' : v);
