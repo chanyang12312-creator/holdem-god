@@ -205,7 +205,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-20T00:55";
+window.__APPV="2026-12-20T10:47";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -4480,7 +4480,7 @@ const OL = (() => {
     SND.diff({ hand: v.handNo, log: v.log || [], board: bd.length, over: h.over && !roOn, myTurn: !!L && !h.over, allin: new Set(h.players.map((q, i) => (q && !q.folded && v.seats[i].stack === 0 ? i : -1)).filter((i) => i >= 0)) });
     const myName = mine && bd.length >= 3 ? E.categoryName(E.evaluate([...mine, ...bd])) : '';
     FX.allin(O.code + '-' + v.handNo, new Set(h.players.map((q, i) => (q && !q.folded && v.seats[i].stack === 0 && (!h.over || q.allIn) ? i : -1)).filter((i) => i >= 0)), who, M);
-    { const alive = v.seats.map((x, i) => (x.out ? -1 : i)).filter((i) => i >= 0); if (NP > 2 && !h.over && alive.length === 2 && alive.includes(M) && v.handNo > 1) { const o = alive.find((i) => i !== M); FX.vs(O.code + '-' + (O.gid || ''), { name: '나', stack: v.seats[M].stack }, { name: who(o), stack: v.seats[o].stack }); } }
+    { const alive = v.seats.map((x, i) => (x.out ? -1 : i)).filter((i) => i >= 0); if (!h.over && alive.length === 2 && alive.includes(M) && (NP === 2 || v.handNo > 1)) { const o = alive.find((i) => i !== M); FX.vs(O.code + '-' + (O.gid || ''), { name: '나', stack: v.seats[M].stack }, { name: who(o), stack: v.seats[o].stack }); } }
     let msg = '';
     if (h.over && h.result) {
       const r = h.result, ws = [...new Set(r.pots.flatMap((p) => p.winners))];
