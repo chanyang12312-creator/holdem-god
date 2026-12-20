@@ -205,7 +205,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-19T17:29";
+window.__APPV="2026-12-20T00:48";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2982,10 +2982,10 @@ function render() {
 // 레이즈: 테이블 오른쪽 반투명 세로 막대(100단위, 맨 위 = 올인)
 const raiseMin = (L) => Math.min(L.maxRaiseTo, Math.ceil(L.minRaiseTo / 100) * 100);
 const raiseLabel = (L, h) => (S.raise.to === L.maxRaiseTo ? '올인 ' : (h.currentBet === 0 ? '벳 ' : '레이즈 ')) + n(S.raise.to);
-const raiseFrac = (L) => (L.maxRaiseTo > raiseMin(L) ? (S.raise.to - raiseMin(L)) / (L.maxRaiseTo - raiseMin(L)) : 1);
+const raiseFrac = (L) => (L.maxRaiseTo > 0 ? S.raise.to / L.maxRaiseTo : 1); // 막대 맨 아래 = 0
 function raiseBar(L, inRow) {
   const f = raiseFrac(L) * 100;
-  return `<div class="vs${inRow ? ' inrow' : ''}"><span data-to="${L.maxRaiseTo}">올인</span><div class="vt" id="vt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${S.raise.to === L.maxRaiseTo ? '올인' : n(S.raise.to)}</em></b></div><span data-to="${raiseMin(L)}">최소</span></div>`;
+  return `<div class="vs${inRow ? ' inrow' : ''}"><span data-to="${L.maxRaiseTo}">올인</span><div class="vt" id="vt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${S.raise.to === L.maxRaiseTo ? '올인' : n(S.raise.to)}</em></b></div><span data-to="0">0</span></div>`;
 }
 // 칩 막대: 손가락을 일정 거리(STEP_PX) 움직일 때마다 100씩, 바뀔 때마다 짧은 진동(툭툭)
 // 한 칸 = 빅블라인드의 절반(최소 100). 천천히 끌면 1칸, 보통 속도면 5칸, 빠르면 10칸씩
@@ -3006,24 +3006,25 @@ function stepDrag(vt, range, cur, apply, onDown, onUp, base = () => 100) {
   };
   vt.onpointerup = vt.onpointercancel = () => { if (onUp) onUp(); };
 }
-// 칩으로 베팅: 최소 레이즈부터 시작, 칩을 누를 때마다 더함. 팟 1/3·1/2, 올인, 되돌리기, 처음부터
+// 칩으로 베팅: 0부터 시작, 칩을 누를 때마다 더함. 팟 1/3·1/2, 올인, 되돌리기, 처음부터. 최소보다 적게 누르면 안내
 function betPad(R, L, tag) {
-  const mn = raiseMin(L), mx = L.maxRaiseTo;
+  const mn = 0, mx = L.maxRaiseTo;
   const chips = CHIP_DEN.slice().reverse().map(([v, c1, c2, c3]) => `<button class="cbtn" data-${tag}="c${v}" aria-label="${chipFmt(v)} 더하기" ${R.to >= mx ? "disabled" : ""}>${chipSvg(v, c1, c2, 18, c3)}</button>`).join('');
   return `<div class="qk"><button class="pill" data-${tag}="q3">팟 1/3</button><button class="pill" data-${tag}="q2">팟 1/2</button><button class="pill" data-${tag}="all">올인</button></div>
     <div class="cbts">${chips}</div>
-    <div class="qk"><button class="pill" data-${tag}="undo" ${R.hist && R.hist.length ? '' : 'disabled'}>되돌리기</button><button class="pill" data-${tag}="reset" ${R.to > mn ? '' : 'disabled'}>처음부터 (${n(mn)})</button></div>`;
+    <div class="qk"><button class="pill" data-${tag}="undo" ${R.hist && R.hist.length ? '' : 'disabled'}>되돌리기</button><button class="pill" data-${tag}="reset" ${R.to > mn ? '' : 'disabled'}>처음부터 (0)</button></div>${R.msg ? `<div class="note" id="rmsg" style="color:var(--coral);font-weight:700">${esc(R.msg)}</div>` : ''}`;
 }
 function betApply(R, L, h, cmd) {
   const mn = raiseMin(L), mx = L.maxRaiseTo, pot = potOf(h), toCall = L.toCall || 0;
-  R.hist = R.hist || [];
-  const clamp = (x) => Math.max(mn, Math.min(mx, x));
+  R.hist = R.hist || []; R.msg = null;
+  const clamp = (x) => Math.max(mn, Math.min(mx, x)); // 팟 1/3·1/2는 최소 금액 이상으로
+  const clamp0 = (x) => Math.max(0, Math.min(mx, x)); // 칩은 0부터 쌓음
   if (cmd === 'undo') { if (R.hist.length) R.to = R.hist.pop(); return; }
   R.hist.push(R.to);
-  if (cmd === 'reset') { R.to = mn; R.hist = []; }
+  if (cmd === 'reset') { R.to = 0; R.hist = []; }
   else if (cmd === 'all') R.to = mx;
   else if (cmd === 'q3' || cmd === 'q2') { const f = cmd === 'q3' ? 1 / 3 : 1 / 2; R.to = clamp(Math.round((h.currentBet + f * (pot + toCall)) / 100) * 100); }
-  else if (cmd[0] === 'c') { R.to = clamp(R.to + +cmd.slice(1)); SND.chip(); }
+  else if (cmd[0] === 'c') { R.to = clamp0(R.to + +cmd.slice(1)); SND.chip(); }
   try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
 }
 function bindRaiseBar() {
@@ -3034,9 +3035,9 @@ function bindRaiseBar() {
     const p = raiseFrac(L) * 100;
     vt.querySelector('i').style.height = p + '%'; vt.querySelector('b').style.bottom = p + '%';
     vt.querySelector('em').textContent = v === mx ? '올인' : n(v);
-    const cf = document.getElementById('cf'); if (cf) cf.textContent = raiseLabel(L, S.st.hand);
+    const cf = document.getElementById('cf'); if (cf) cf.textContent = raiseLabel(L, S.st.hand); S.raise.msg = null; const rm = document.getElementById('rmsg'); if (rm) rm.remove();
   };
-  stepDrag(vt, () => { const L = G.legalActions(S.st); return [raiseMin(L), L.maxRaiseTo]; }, () => S.raise.to, set, null, null, () => Math.max(100, Math.round(S.st.hand.bb / 200) * 100));
+  stepDrag(vt, () => { const L = G.legalActions(S.st); return [0, L.maxRaiseTo]; }, () => S.raise.to, set, null, null, () => Math.max(100, Math.round(S.st.hand.bb / 200) * 100));
 }
 const PEEK_MS = 5000; // 핸드 끝난 뒤 AI 패 보기 시간
 const peekLeft = (until) => Math.max(0, Math.ceil((until - Date.now()) / 1000));
@@ -3059,9 +3060,9 @@ function bind() {
     const a = b.dataset.a, L = S.st && S.st.hand && !S.st.hand.over ? G.legalActions(S.st) : null;
     if (a === 'fold') act({ type: 'fold' });
     else if (a === 'call') act({ type: L.canCheck ? 'check' : 'call' });
-    else if (a === 'raise') { S.raise = { to: raiseMin(L) }; render(); }
+    else if (a === 'raise') { S.raise = { to: 0 }; render(); }
     else if (a === 'cancel') { S.raise = null; render(); }
-    else if (a === 'confirm') act({ type: 'raise', to: S.raise.to });
+    else if (a === 'confirm') { if (S.raise.to < raiseMin(L)) { S.raise.msg = `최소 ${S.st.hand.currentBet === 0 ? '베팅' : '레이즈'} 금액은 ${n(raiseMin(L))}이에요`; render(); } else act({ type: 'raise', to: S.raise.to }); }
     else if (a === 'next') { S.peekUntil = 0; nextHand(); }
     else if (a === 'peek') { if (S.screen === 'game') peekStart(S, render); }
     else if (a === 'review') { S.prev = S.screen; S.screen = 'review'; render(); }
@@ -3099,7 +3100,7 @@ function bind() {
     } catch (e) { REC.R.err = '기록을 열 수 없어요: ' + (e && e.message || e); render(); }
   }));
   $app.querySelectorAll('[data-hv]').forEach((b) => (b.onclick = () => { S.view = +b.dataset.hv; if (S.screen === 'analysis') S.screen = 'review'; render(); }));
-  $app.querySelectorAll('[data-to]').forEach((b) => (b.onclick = () => { S.raise.hist = S.raise.hist || []; S.raise.hist.push(S.raise.to); S.raise.to = +b.dataset.to; render(); }));
+  $app.querySelectorAll('[data-to]').forEach((b) => (b.onclick = () => { S.raise.hist = S.raise.hist || []; S.raise.hist.push(S.raise.to); S.raise.to = +b.dataset.to; S.raise.msg = null; render(); }));
   $app.querySelectorAll('[data-bp]').forEach((b) => (b.onclick = () => { const L = G.legalActions(S.st); if (!L || !S.raise) return; betApply(S.raise, L, S.st.hand, b.dataset.bp); render(); }));
   bindRaiseBar();
   $app.querySelectorAll('[data-np]').forEach((b) => (b.onclick = () => { S.np = +b.dataset.np; if (S.np !== 6 && S.level === 'bluffer') S.level = 'god'; save(); render(); }));
@@ -4537,9 +4538,9 @@ const OL = (() => {
   }
   // 레이즈 막대(내 칩 옆, 100단위)
   const rMin = (L) => Math.min(L.maxRaiseTo, Math.ceil(L.minRaiseTo / 100) * 100);
-  const rFrac = (L) => (L.maxRaiseTo > rMin(L) ? (O.raise.to - rMin(L)) / (L.maxRaiseTo - rMin(L)) : 1);
+  const rFrac = (L) => (L.maxRaiseTo > 0 ? O.raise.to / L.maxRaiseTo : 1); // 막대 맨 아래 = 0
   const rLabel = (L, h) => (O.raise.to === L.maxRaiseTo ? '올인 ' : (h.currentBet === 0 ? '벳 ' : '레이즈 ')) + n(O.raise.to);
-  function rBar(L) { const f = rFrac(L) * 100; return `<div class="vs inrow"><span data-oto="${L.maxRaiseTo}">올인</span><div class="vt" id="ovt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${O.raise.to === L.maxRaiseTo ? '올인' : n(O.raise.to)}</em></b></div><span data-oto="${rMin(L)}">최소</span></div>`; }
+  function rBar(L) { const f = rFrac(L) * 100; return `<div class="vs inrow"><span data-oto="${L.maxRaiseTo}">올인</span><div class="vt" id="ovt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${O.raise.to === L.maxRaiseTo ? '올인' : n(O.raise.to)}</em></b></div><span data-oto="0">0</span></div>`; }
   function olHtml() {
     if (O.phase === 'menu') return renderMenu();
     if (O.phase === 'lobby') return renderLobby();
@@ -4606,7 +4607,7 @@ const OL = (() => {
     const oeq = root.querySelector('#oeqt'), ork = root.querySelector('#orkt');
     if (oeq) oeq.onchange = () => { O.set.eq = oeq.checked; };
     if (ork) ork.onchange = () => { O.set.rk = ork.checked; };
-    root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.hist = O.raise.hist || []; O.raise.hist.push(O.raise.to); O.raise.to = +b.dataset.oto; draw(); }));
+    root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.hist = O.raise.hist || []; O.raise.hist.push(O.raise.to); O.raise.to = +b.dataset.oto; O.raise.msg = null; draw(); }));
     root.querySelectorAll('[data-obp]').forEach((b) => (b.onclick = () => { if (!L || !O.raise) return; betApply(O.raise, L, v.hand, b.dataset.obp); draw(); }));
     root.querySelectorAll('[data-a=rclose]').forEach((b) => (b.onclick = () => { O.rankOpen = false; rkClosed(); draw(); }));
     root.querySelectorAll('[data-oa]').forEach((b) => (b.onclick = () => {
@@ -4619,11 +4620,11 @@ const OL = (() => {
       else if (a === 'leave') { liveClear(); clearInterval(beatT); stopAll(); O.phase = 'menu'; O.code = ''; O.myReady = false; H.st = null; Gs.view = null; draw(); }
       else if (a === 'fold') act({ type: 'fold' });
       else if (a === 'call') act({ type: L.canCheck ? 'check' : 'call' });
-      else if (a === 'raise') { O.raise = { to: rMin(L) }; draw(); }
+      else if (a === 'raise') { O.raise = { to: 0 }; draw(); }
       else if (a === 'rcancel') { O.raise = null; draw(); }
       else if (a === 'peek') { const vv = viewNow(); if (vv) { O.peekFor = vv.handNo; peekStart(O, draw); } }
       else if (a === 'rank') { O.rankOpen = true; rkOpened(); draw(); const r = document.querySelector('.rkrow.on'); if (r) r.scrollIntoView({ block: 'center' }); }
-      else if (a === 'rconfirm') act({ type: 'raise', to: O.raise.to });
+      else if (a === 'rconfirm') { if (O.raise.to < rMin(L)) { O.raise.msg = `최소 ${v.hand.currentBet === 0 ? '베팅' : '레이즈'} 금액은 ${n(rMin(L))}이에요`; draw(); } else act({ type: 'raise', to: O.raise.to }); }
       else if (a === 'review' || a === 'analysis') openReview(a);
       else if (a === 'leaveask') { O.leaveAsk = true; draw(); }
       else if (a === 'leaveno') { O.leaveAsk = false; draw(); }
@@ -4638,9 +4639,9 @@ const OL = (() => {
         const mx = L.maxRaiseTo;
         O.raise.to = x; const p = rFrac(L) * 100;
         vt.querySelector('i').style.height = p + '%'; vt.querySelector('b').style.bottom = p + '%'; vt.querySelector('em').textContent = x === mx ? '올인' : n(x);
-        const cf = document.getElementById('ocf'); if (cf) cf.textContent = rLabel(L, v.hand);
+        const cf = document.getElementById('ocf'); if (cf) cf.textContent = rLabel(L, v.hand); O.raise.msg = null; const rm = document.getElementById('rmsg'); if (rm) rm.remove();
       };
-      stepDrag(vt, () => [rMin(L), L.maxRaiseTo], () => O.raise.to, set, () => { O.dragging = true; }, () => { O.dragging = false; }, () => Math.max(100, Math.round(v.hand.bb / 200) * 100));
+      stepDrag(vt, () => [0, L.maxRaiseTo], () => O.raise.to, set, () => { O.dragging = true; }, () => { O.dragging = false; }, () => Math.max(100, Math.round(v.hand.bb / 200) * 100));
     }
   }
   // 방장이 다른 앱으로 나가면(폰이 계산을 멈춤) 친구에게 알림
