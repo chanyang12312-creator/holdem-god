@@ -205,7 +205,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-20T00:48";
+window.__APPV="2026-12-20T00:55";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2645,8 +2645,8 @@ const nameOf = (i) => (i === ME ? '나' : S.np === 2 ? 'AI' : 'AI ' + i);
 const liveOpps = (h) => h.players.map((p, i) => (p && !p.folded && i !== ME ? i : -1)).filter((i) => i >= 0);
 let S = { screen: 'start', level: 'god', showEq: false, stack: 15000, per: 10, np: 2 };
 if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; window.__step = () => step(); } // 테스트용
-try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 6, 10, 20, 30].includes(p.per)) S.per = p.per === 5 ? 6 : p.per; if (S.per === 6) S.stack = 40000; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
-const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, stack: S.stack, per: S.per, np: S.np, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
+try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if ([0, 15, 30, 60].includes(p.time)) S.time = p.time; if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 6, 10, 20, 30].includes(p.per)) S.per = p.per === 5 ? 6 : p.per; if (S.per === 6) S.stack = 40000; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
+const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, stack: S.stack, per: S.per, np: S.np, time: S.time || 0, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
 
 const R = '23456789TJQKA', SU = ['♣', '♦', '♥', '♠'];
 const rk = (c) => (R[c >> 2] === 'T' ? '10' : R[c >> 2]);
@@ -2905,6 +2905,21 @@ function finishHand() {
 
 // ── 화면 ──
 function appRender() { render(); }
+// AI 대전 행동 시간: 내 차례가 오면 시계 시작, 다 되면 체크(못 하면 폴드)
+const AIT = { key: null, dl: 0 };
+function aiTurnLive() { const h = S.st && S.st.hand; return S.screen === 'game' && S.time > 0 && h && !h.over && h.toAct === ME && !S.thinking && !S.roOn && !S.quitAsk; }
+function aiTurnLeft() {
+  if (!aiTurnLive()) return null;
+  const h = S.st.hand, key = S.gid + '-' + S.st.handNo + '-' + h.log.length;
+  if (AIT.key !== key) { AIT.key = key; AIT.dl = Date.now() + S.time * 1000; }
+  return Math.max(0, Math.ceil((AIT.dl - Date.now()) / 1000));
+}
+setInterval(() => {
+  if (!aiTurnLive() || AIT.key !== S.gid + '-' + S.st.handNo + '-' + S.st.hand.log.length) return;
+  const left = Math.max(0, Math.ceil((AIT.dl - Date.now()) / 1000)), el = document.getElementById('tleft');
+  if (el) el.textContent = left + '초';
+  if (Date.now() >= AIT.dl) { const L = G.legalActions(S.st); S.raise = null; act(L.canCheck ? { type: 'check' } : { type: 'fold' }); }
+}, 250);
 function render() {
   if (S.screen === 'start' || S.screen === 'records') SND.diff(null);
   if (S.screen === 'start') return renderStart();
@@ -2958,7 +2973,7 @@ function render() {
   </div>
   <div class="sheet">
     <div class="me"><div class="cards"${S.screen === 'game' ? ` data-hid="${S.gid}-${st.handNo}" data-hc="${h.players[ME].cards.join(',')}"` : ''}>${h.players[ME].cards.map((c) => card(c, 'big' + (fresh ? ' new' : '') + (winSeats.includes(ME) && h.result.showdown ? ' win' : ''))).join('')}</div>
-      <div class="info"><span class="nm">나 · 남은 칩${multi && h.button === ME ? ' · 버튼(D)' : ''}${multi && h.players[ME].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[ME].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, ME, st.seats[ME].stack))}${FX.seatEq(ro, ME, ME)}</span><span style="font-size:14px"><button class="rkb" data-a="rank">현재 족보: <b>${CATS[myCat(h.players[ME].cards, bd)][0]}</b> ⓘ</button>${S.last[ME] ? ' · 내 행동: ' + esc(S.last[ME]) : ''}</span>${S.showRank ? `<span class="rank">시작 패 169개 중 ${HR.rank(h.players[ME].cards).r}등</span>` : ''}</div>${S.raise && L && multi ? raiseBar(L, true) : ''}</div>
+      <div class="info"><span class="nm">나 · 남은 칩${aiTurnLeft() !== null ? ` · 남은 시간 <b id="tleft">${aiTurnLeft()}초</b>` : ''}${multi && h.button === ME ? ' · 버튼(D)' : ''}${multi && h.players[ME].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[ME].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, ME, st.seats[ME].stack))}${FX.seatEq(ro, ME, ME)}</span><span style="font-size:14px"><button class="rkb" data-a="rank">현재 족보: <b>${CATS[myCat(h.players[ME].cards, bd)][0]}</b> ⓘ</button>${S.last[ME] ? ' · 내 행동: ' + esc(S.last[ME]) : ''}</span>${S.showRank ? `<span class="rank">시작 패 169개 중 ${HR.rank(h.players[ME].cards).r}등</span>` : ''}</div>${S.raise && L && multi ? raiseBar(L, true) : ''}</div>
     ${S.showEq && S.eq ? `<div class="eq">내 승률 <b>${Math.round(S.eq.e * 100)}%</b>${S.eq.need ? ` · 콜에 필요한 확률 <b>${Math.round(S.eq.need * 100)}%</b>` : ''}</div>` : ''}
     ${S.screen === 'quiz' ? QZ.controls(L) : controls(L, h)}
   </div>`;
@@ -3105,6 +3120,7 @@ function bind() {
   bindRaiseBar();
   $app.querySelectorAll('[data-np]').forEach((b) => (b.onclick = () => { S.np = +b.dataset.np; if (S.np !== 6 && S.level === 'bluffer') S.level = 'god'; save(); render(); }));
   $app.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => { S.stack = +b.dataset.st; save(); render(); }));
+  $app.querySelectorAll('[data-tm]').forEach((b) => (b.onclick = () => { S.time = +b.dataset.tm; save(); render(); }));
   $app.querySelectorAll('[data-per]').forEach((b) => (b.onclick = () => { S.per = +b.dataset.per; if (S.per === 6) S.stack = 40000; save(); render(); }));
   $app.querySelectorAll('[data-lv]').forEach((b) => (b.onclick = () => { S.level = b.dataset.lv; save(); render(); }));
   const eq = document.getElementById('eqt');
@@ -3158,9 +3174,11 @@ function renderStart() {
     <h2>블라인드가 오르는 간격</h2>
     ${seg('per', [[6, '빠른 핸드'], [10, '10핸드'], [20, '20핸드'], [30, '30핸드']], S.per)}
     ${S.per === 6 ? `<div class="desc">6핸드마다 100/200 → 200/400 → 300/600 → 500/1000 → 1000/2000 → 1500/3000 → 2500/5000 → 5000/10000 → 15000/30000(여기서 멈춤)</div>` : ''}
+    <h2>행동 시간</h2>
+    ${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초'], [0, '무제한']], S.time || 0)}
     <label class="tg">게임 중에도 내 승률 보기 (연습용) <input type="checkbox" id="eqt" ${S.showEq ? 'checked' : ''}></label>
     <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="rkt" ${S.showRank ? 'checked' : ''}></label>
-    <div class="note">블라인드 100/200부터 · 시간 제한 없음 · AI는 내 패를 못 봐요</div>
+    <div class="note">블라인드 100/200부터 · ${S.time ? `한 차례 ${S.time}초(넘기면 체크, 못 하면 폴드)` : '시간 제한 없음'} · AI는 내 패를 못 봐요</div>
     <button class="btn raise" data-a="start">시작</button>
   </div>`;
   else if (home === 'prac') body = `<div class="setup">
