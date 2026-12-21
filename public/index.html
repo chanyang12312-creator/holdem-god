@@ -208,6 +208,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .sw{width:100%;height:34px;border-radius:8px;border:3px solid;box-sizing:border-box}.swc{display:flex;justify-content:center;flex-wrap:wrap;gap:1px}
 .top:has(.xbtn){gap:6px;padding:10px 12px}.top:has(.xbtn)>div{min-width:0}.top:has(.xbtn)>div:nth-child(2){flex:1}.top:has(.xbtn) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top.hasp{padding:10px 10px;gap:6px}.top.hasp>div{white-space:nowrap}.top.hasp>div:nth-of-type(1){flex:1;min-width:0}.top.hasp>div:nth-of-type(1) small{overflow:hidden;text-overflow:ellipsis}.top.hasp small{font-size:11px}.top.hasp b{font-size:14px}.xbtn.pz{padding:0 8px;display:inline-flex;align-items:center;gap:5px}.xbtn.pz i{width:9px;height:11px;border-left:3px solid #fff;border-right:3px solid #fff;box-sizing:border-box}
+.gqo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
 .xbtn{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:0 10px;min-height:36px}
 .qk{display:flex;gap:6px}.qk .pill{min-height:36px;font-size:13px;font-weight:700}.qk .pill:disabled{opacity:.4}
 .cbts{display:flex;justify-content:space-between;gap:2px}.cbtn{border:0;background:none;padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;cursor:pointer}.cbtn:active{transform:scale(.92)}.cbtn:disabled{opacity:.35}.cbtn svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
@@ -218,7 +219,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-21T22:20";
+window.__APPV="2026-12-21T23:10";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2658,8 +2659,8 @@ const nameOf = (i) => (i === ME ? '나' : S.np === 2 ? 'AI' : 'AI ' + i);
 const liveOpps = (h) => h.players.map((p, i) => (p && !p.folded && i !== ME ? i : -1)).filter((i) => i >= 0);
 let S = { screen: 'start', level: 'god', showEq: false, stack: 15000, per: 10, np: 2 };
 if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; window.__step = () => step(); } // 테스트용
-try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if ([0, 15, 30, 60].includes(p.time)) S.time = p.time; if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 6, 10, 20, 30].includes(p.per)) S.per = p.per === 5 ? 6 : p.per; if (S.per === 6) S.stack = 40000; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
-const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, stack: S.stack, per: S.per, np: S.np, time: S.time || 0, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
+try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if ([0, 15, 30, 60].includes(p.time)) S.time = p.time; if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if (typeof p.guess === 'boolean') S.guessOn = p.guess; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 6, 10, 20, 30].includes(p.per)) S.per = p.per === 5 ? 6 : p.per; if (S.per === 6) S.stack = 40000; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
+const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, guess: !!S.guessOn, stack: S.stack, per: S.per, np: S.np, time: S.time || 0, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
 
 const R = '23456789TJQKA', SU = ['♣', '♦', '♥', '♠'];
 const rk = (c) => (R[c >> 2] === 'T' ? '10' : R[c >> 2]);
@@ -2683,12 +2684,12 @@ const actText = (a, h, seat, st0) => { // st0: 온라인 복기처럼 S.st가 �
 
 function newGame() {
   S.st = G.createTournament(Array.from({ length: S.np }, (_, i) => ({ id: 'p' + i, name: nameOf(i) })), { startingStack: S.per === 6 ? 40000 : S.stack, blinds: S.per === 6 ? G.FAST_BLINDS : undefined });
-  S.mem = Array.from({ length: S.np }, () => AI.newMemory()); S.review = []; S.hist = []; S.chips = [S.stack]; S.screen = 'game'; S.result = null; S.raise = null; S.gid = Date.now();
+  S.mem = Array.from({ length: S.np }, () => AI.newMemory()); S.review = []; S.hist = []; S.chips = [S.stack]; S.screen = 'game'; S.result = null; S.raise = null; S.gid = Date.now(); S.gqs = { n: 0, ok: 0 };
   nextHand();
 }
 function nextHand() {
   const st = S.st;
-  S.review = []; S.result = null; S.raise = null; S.last = {}; S.eq = null;
+  S.review = []; S.result = null; S.raise = null; S.last = {}; S.eq = null; S.gq = null;
   G.startHand(st, { level: Math.floor(st.handNo / S.per) });
   S.cur = { no: st.handNo, mine: st.hand.players[ME].cards.slice(), line: [] };
   step();
@@ -2899,6 +2900,15 @@ function sameAct(a, b) {
   if (a.type !== b.type) return (a.type === 'check' && b.type === 'call') || (a.type === 'call' && b.type === 'check');
   return true;
 }
+const GQN = ['하이카드', '원페어', '투페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시'];
+function gqOpts(board, mine) { // 바닥에서 나올 수 있는 족보만
+  const used = new Set([...board, ...mine]), ok = new Array(9).fill(false);
+  for (let a = 0; a < 52; a++) if (!used.has(a)) for (let b = a + 1; b < 52; b++) if (!used.has(b)) ok[E.category(E.evaluate([a, b, ...board]))] = true;
+  return ok.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
+}
+const gqActive = () => !!(S.gq && S.gq.i < S.gq.list.length);
+const gqHide = (i) => !!(S.gq && S.gq.list.some((x) => x.seat === i && x.ans === -1));
+const gqShow = (i) => !!(S.gq && S.gq.list.some((x) => x.seat === i && x.ans >= 0));
 function finishHand() {
   const st = S.st, h = st.hand, r = h.result;
   for (let s2 = 0; s2 < S.np; s2++) if (s2 !== ME && h.players[s2]) AI.learn(S.mem[s2], st, s2);
@@ -2908,6 +2918,11 @@ function finishHand() {
   if (!r.showdown) msg = h.players[ME].folded ? `내가 접었어요 · ${winners.map(nameOf).join(', ')} 승` : (winners.includes(ME) ? '모두 접었어요' : `${winners.map(nameOf).join(', ')} 승`);
   else msg = r.hands.map((x) => `${nameOf(x.seat)} ${x.name}`).join(' · ') + ` → ${winners.map(nameOf).join(', ')} 승`;
   S.result = { net, msg };
+  S.gq = null; // 족보 맞히기 모드: 내가 폴드한 판에서 쇼다운한 AI 전부 / 폴드로 이긴 AI(플랍 이후)
+  if (S.guessOn && h.players[ME].folded && !st.finished && !st.seats[ME].out) {
+    const tg = r.showdown ? r.hands.map((x) => x.seat).filter((x) => x !== ME) : h.board.length >= 3 && !winners.includes(ME) ? winners.slice(0, 1) : [];
+    if (tg.length) S.gq = { i: 0, opts: gqOpts(h.board, h.players[ME].cards), list: tg.map((seat) => ({ seat, ans: -1, truth: E.category(E.evaluate([...h.players[seat].cards, ...h.board])) })) };
+  }
   const others = h.players.map((p2, i) => (p2 && i !== ME ? { seat: i, cards: p2.cards } : null)).filter(Boolean);
   const ai = S.np === 2 ? others[0].cards : null;
   finishSims();
@@ -2954,19 +2969,19 @@ function render() {
   const L = !h.over && h.toAct === ME ? G.legalActions(st) : null;
   const lvNo = h.level, inLv = (st.handNo - 1) % S.per, left = S.per - inLv, capped = S.per === 6 && lvNo >= 8; // 빠른 핸드 마지막 단계
   const showOpp = h.over && h.result.showdown, peek = h.over && S.screen === 'game' && !S.roOn && (S.peekUntil || 0) > Date.now();
-  const winSeats = h.over && !roOn ? h.result.pots.flatMap((p) => p.winners) : [];
+  const winSeats = h.over && !roOn && !gqActive() ? h.result.pots.flatMap((p) => p.winners) : [];
   const BOT = 1, multi = S.np > 2;
   const ob = h.over || multi ? 0 : h.players[BOT].bet, mb = h.over || multi ? 0 : h.players[ME].bet;
   const POS = [null, 'left:0;bottom:0', 'left:0;top:14%', 'left:50%;top:0;transform:translateX(-50%)', 'right:0;top:14%', 'right:0;bottom:0'];
   const multiSeats = () => st.seats.map((sv, i) => {
     if (i === ME) return '';
     const k = (i - ME + S.np) % S.np, p = h.players[i], out = sv.out && !roOn, fold = p && p.folded; // 런아웃 중엔 탈락을 아직 안 보여 줌
-    const shownI = h.over && h.result.showdown && h.result.hands.some((x) => x.seat === i);
-    const cards = !p ? '' : shownI || peek ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : '') + (shownI ? '' : ' peek'))).join('') : fold ? '' : back('mini2') + back('mini2');
+    const shownI = h.over && h.result.showdown && h.result.hands.some((x) => x.seat === i) && !gqHide(i);
+    const cards = !p ? '' : shownI || peek || gqShow(i) ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : '') + (shownI ? '' : ' peek'))).join('') : fold ? '' : back('mini2') + back('mini2');
     return `<div class="mseat ${h.toAct === i && !h.over ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${POS[k]}">
       <div class="mnm">${nameOf(i)}${h.button === i ? ' <span class="dmini">D</span>' : ''}</div>
       <div class="mstk">${out ? '탈락' : n(FX.stackShown(ro, h, i, sv.stack))}</div>
-      <div class="mcards">${cards}</div>${FX.seatEq(ro, i, ME)}
+      <div class="mcards">${cards}</div>${gqActive() ? '' : FX.seatEq(ro, i, ME)}
       <div class="bubble">${S.thinking === i ? '생각 중…' : p && p.bet && !h.over ? esc((S.last[i] || '').replace(/\s*[\d,]+$/, '')) + ' ' + chipPile(p.bet, 6) + n(p.bet) : esc(S.last[i] || (fold ? '폴드' : ''))}</div></div>`;
   }).join('');
   const fresh = !S.drawn || S.drawn.hand !== h.no, seenB = fresh ? 0 : S.drawn.board;
@@ -2982,7 +2997,7 @@ function render() {
     ${multi ? multiSeats() : `<div class="seat opp ${h.toAct === BOT && !h.over ? 'turn' : ''}"><div class="ava">AI</div>
       <div><div class="nm">${S.screen === 'quiz' ? '' : LV[S.level][0] + ' '}AI</div><div class="stk">${n(FX.stackShown(ro, h, BOT, st.seats[BOT].stack))}</div>
       <div class="bubble">${S.thinking === BOT ? '생각 중…' : esc(S.last[BOT] || (h.players[BOT].folded ? '폴드' : ''))}</div></div></div>
-    <div class="hole">${showOpp || (peek && h.players[BOT]) ? h.players[BOT].cards.map((c) => card(c, (winSeats.includes(BOT) ? 'win' : '') + (showOpp ? '' : ' peek'))).join('') : h.players[BOT].folded ? '' : back(fresh ? 'new' : '') + back(fresh ? 'new' : '')}</div>
+    <div class="hole">${(showOpp && !gqHide(BOT)) || ((peek || gqShow(BOT)) && h.players[BOT]) ? h.players[BOT].cards.map((c) => card(c, (winSeats.includes(BOT) ? 'win' : '') + (showOpp ? '' : ' peek'))).join('') : h.players[BOT].folded ? '' : back(fresh ? 'new' : '') + back(fresh ? 'new' : '')}</div>
     <div class="dbtn" style="${h.button === BOT ? 'top:10px;right:22%' : 'bottom:6px;right:22%'}">D</div>`}
     <div class="mid">${ob ? `<div class="chip">${chipPile(ob)}${n(ob)}</div>` : '<div class="chip" style="visibility:hidden">0</div>'}<div class="pot">${chipPile(potOf(h) - (h.over ? 0 : ob + mb), 10)}팟 <b>${n(potOf(h) - (h.over ? 0 : ob + mb))}</b></div>
       <div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i], i >= seenB ? 'new' : '')) : '<div class="card slot"></div>')).join('')}</div>${mb ? `<div class="chip">${chipPile(mb)}${n(mb)}</div>` : ''}</div>
@@ -3076,9 +3091,16 @@ const peekLeft = (until) => Math.max(0, Math.ceil((until - Date.now()) / 1000));
 function peekStart(obj, redraw) { obj.peekUntil = Date.now() + PEEK_MS; const t = () => { redraw(); if (Date.now() < obj.peekUntil) setTimeout(t, 250); }; t(); }
 function controls(L, h) {
   if (h.over && S.roOn) return '<div class="note" style="font-size:15px;color:var(--ink)">카드를 펼치는 중…</div><div class="row"><button class="btn call" disabled>잠깐만요</button></div>';
+  if (h.over && S.gq) {
+    const q = S.gq, fb = q.list.filter((x) => x.ans >= 0).map((x) => `${esc(nameOf(x.seat))} ${x.ans === x.truth ? '<b style="color:#1f8a5b">맞혔어요!</b>' : `<b style="color:var(--coral)">아쉬워요</b> · 정답 ${GQN[x.truth]}`}`).join('<br>');
+    if (q.i < q.list.length) { const x = q.list[q.i];
+      return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:16px;color:var(--ink)"><b>${esc(nameOf(x.seat))}의 족보는?</b>${q.list.length > 1 ? ` (${q.i + 1}/${q.list.length})` : ''}</div>
+        <div class="gqo">${q.opts.map((k) => `<button class="pill" data-gq="${k}">${GQN[k]}</button>`).join('')}</div><div class="note" style="font-size:12px">바닥에서 나올 수 없는 족보는 뺐어요</div><div class="row"><button class="pill" data-a="gqskip">건너뛰기</button></div>`; }
+    S.gqFb = fb;
+  } else S.gqFb = '';
   if (h.over) {
     const r = S.result;
-    return `<div class="note" style="font-size:15px;color:var(--ink)">${esc(r.msg)} · <b style="color:${r.net >= 0 ? '#1f8a5b' : 'var(--coral)'}">${r.net >= 0 ? '+' : ''}${n(r.net)}</b></div>
+    return `${S.gqFb ? `<div class="note">${S.gqFb}</div>` : ''}<div class="note" style="font-size:15px;color:var(--ink)">${esc(r.msg)} · <b style="color:${r.net >= 0 ? '#1f8a5b' : 'var(--coral)'}">${r.net >= 0 ? '+' : ''}${n(r.net)}</b></div>
       <div class="row"><button class="pill" data-a="review">복기 보기</button><button class="pill pkb" data-a="peek">${peekLeft(S.peekUntil || 0) ? `AI 패 ${peekLeft(S.peekUntil)}초` : 'AI 패 보기'}</button>${S.st.finished ? '' : '<button class="btn raise" data-a="next">다음 핸드</button>'}</div>`;
   }
   if (!L) return `<div class="note">${S.thinking ? 'AI가 생각하는 중이에요' : ''}</div><div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
@@ -3088,6 +3110,7 @@ function controls(L, h) {
     <button class="btn raise" data-a="raise" ${L.canRaise ? '' : 'disabled'}>${h.currentBet === 0 ? '벳' : '레이즈'}</button></div>`;
 }
 function bind() {
+  $app.querySelectorAll('[data-gq]').forEach((b) => (b.onclick = () => { const q = S.gq; if (!q || q.i >= q.list.length) return; const x = q.list[q.i]; x.ans = +b.dataset.gq; S.gqs.n++; if (x.ans === x.truth) S.gqs.ok++; q.i++; render(); }));
   $app.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
     const a = b.dataset.a, L = S.st && S.st.hand && !S.st.hand.over ? G.legalActions(S.st) : null;
     if (a === 'fold') act({ type: 'fold' });
@@ -3096,6 +3119,7 @@ function bind() {
     else if (a === 'cancel') { S.raise = null; render(); }
     else if (a === 'confirm') { if (S.raise.to < raiseMin(L)) { S.raise.msg = `최소 ${S.st.hand.currentBet === 0 ? '베팅' : '레이즈'} 금액은 ${n(raiseMin(L))}이에요`; render(); } else act({ type: 'raise', to: S.raise.to }); }
     else if (a === 'next') { S.peekUntil = 0; nextHand(); }
+    else if (a === 'gqskip') { if (S.gq) { S.gq.list.forEach((x) => { if (x.ans === -1) x.ans = -2; }); S.gq.i = S.gq.list.length; } render(); }
     else if (a === 'peek') { if (S.screen === 'game') peekStart(S, render); }
     else if (a === 'review') { S.prev = S.screen; S.screen = 'review'; render(); }
     else if (a === 'close') { if (S.prev === 'online' && S.recBak) { Object.assign(S, S.recBak); S.recBak = null; S.recView = false; S.prev = 'online'; } S.screen = S.prev || 'game'; render(); }
@@ -3144,6 +3168,8 @@ function bind() {
   if (eq) eq.onchange = () => { S.showEq = eq.checked; save(); };
   const rk = document.getElementById('rkt');
   if (rk) rk.onchange = () => { S.showRank = rk.checked; save(); };
+  const gqt = document.getElementById('gqt');
+  if (gqt) gqt.onchange = () => { S.guessOn = gqt.checked; save(); };
   const sd = document.getElementById('sdt'), ms = document.getElementById('mst');
   if (sd) sd.onchange = () => { S.sound = sd.checked; save(); };
   if (ms) ms.onchange = () => { S.music = ms.checked; save(); };
@@ -3196,6 +3222,7 @@ function renderStart() {
     ${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초'], [0, '무제한']], S.time || 0)}
     <label class="tg">게임 중에도 내 승률 보기 (연습용) <input type="checkbox" id="eqt" ${S.showEq ? 'checked' : ''}></label>
     <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="rkt" ${S.showRank ? 'checked' : ''}></label>
+    <label class="tg">족보 맞히기 모드 (내가 폴드한 판에서 AI 족보 맞히기 · 조금 느려져요) <input type="checkbox" id="gqt" ${S.guessOn ? 'checked' : ''}></label>
     <div class="note">블라인드 100/200부터 · ${S.time ? `한 차례 ${S.time}초(넘기면 체크, 못 하면 폴드)` : '시간 제한 없음'} · AI는 내 패를 못 봐요</div>
     <button class="btn raise" data-a="start">시작</button>
   </div>`;
@@ -3420,7 +3447,7 @@ function analysisPanel() {
 function endPanel() {
   const win = S.st.seats[ME].place === 1, place = S.st.seats[ME].place;
   return `<div class="ov"><div class="panel" role="dialog" aria-label="게임 결과"><div class="big" style="color:${win ? 'var(--coral)' : 'var(--slate)'}">${win ? 'WIN' : S.np > 2 ? place + '등' : 'LOSE'}</div>
-    <div class="note">${LV[S.level][0]} AI 상대 · ${S.st.handNo}핸드</div>
+    <div class="note">${LV[S.level][0]} AI 상대 · ${S.st.handNo}핸드</div>${S.gqs && S.gqs.n ? `<div class="note">족보 맞히기 <b>${S.gqs.n}번 중 ${S.gqs.ok}번</b></div>` : ''}
     <div class="row"><button class="btn raise" data-a="analysis">전체 분석 보기</button></div>
     <div class="row"><button class="pill" data-a="review">핸드별 복기</button></div>
     <div class="row"><button class="btn fold" data-a="home">처음으로</button><button class="btn raise" data-a="again">다시 하기</button></div></div></div>`;
