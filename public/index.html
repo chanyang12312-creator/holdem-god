@@ -100,7 +100,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .card.peek{outline:2px dashed var(--coral);outline-offset:1px}.pkb{font-size:13px}
 .mcards{display:flex;justify-content:center;gap:2px;min-height:4px}.card.mini2{width:24px;height:34px;font-size:11px;border-radius:4px;animation:none}
 .dmini{display:inline-block;background:#1d2330;color:#fff;border-radius:50%;width:16px;height:16px;font-size:10px;line-height:16px}
-.table.multi .board .card{width:min(40px,9vw);height:calc(min(40px,9vw) * 1.4);font-size:15px}.table.multi .board{gap:4px}
+.table.multi .board .card{width:min(44px,12.2vw);height:calc(min(44px,12.2vw) * 1.4);font-size:18px}.table.multi .board{gap:4px}.table.multi.ten .board .card{width:min(40px,11vw);height:calc(min(40px,11vw) * 1.4);font-size:16px}
 .table.multi .mid{top:50%;transform:translateY(-50%);gap:6px}.table.multi .logo{display:none}
 .mseat{width:74px}
 .rkb{border:none;background:none;padding:0;font:inherit;font-size:14px;color:var(--ink);text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
@@ -207,7 +207,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-21T10:10";
+window.__APPV="2026-12-21T10:30";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
