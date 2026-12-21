@@ -219,7 +219,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-21T23:10";
+window.__APPV="2026-12-22T00:10";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -4210,7 +4210,7 @@ const OL = (() => {
         const rd = FX.dur(h); if (rd) { H.endAt = Date.now() + rd + 1500; H.deadline = 0; publish(); return; } // 올인 런아웃 연출이 끝난 뒤 게임 끝
         endGame(); return;
       }
-      H.nextAt = Date.now() + (window.__fastAI ? 300 : 5000) + FX.dur(h); H.deadline = 0; publish(); return;
+      H.nextAt = Date.now() + (window.__fastAI ? 300 : 5000) + FX.dur(h); H.overAt = Date.now(); H.deadline = 0; publish(); return;
     }
     H.seq++;
     const s = h.toAct;
@@ -4274,6 +4274,19 @@ const OL = (() => {
     const rest = st.seats.map((x, s) => s).filter((s) => s !== w).sort((a, b) => (st.bustAt[b] - st.bustAt[a]) || (st.seats[a].place - st.seats[b].place));
     st.seats[w].place = 1; rest.forEach((s, i) => { st.seats[s].place = i + 2; });
   }
+  function gqDone(q) { if (!O.isHost) ref(reqP()).update({ gqDone: q.hand }).catch(() => {}); } // 친구가 다 맞혔다고 알림(방장은 자기 화면 상태로 앎)
+  function gwOf(st) { const h = st && st.hand; if (!O.set.gq || !h || !h.over || !h.result || h.result.showdown || h.board.length < 3) return null; const w = h.result.pots[0].winners[0]; return h.players[w] ? { seat: w, cards: h.players[w].cards } : null; }
+  function gqNeed(st, s) { // 이 사람이 이번 판에 맞힐 게 있는지(폴드했거나 탈락해서 구경 중)
+    const h = st.hand, r = h && h.result; if (!O.set.gq || !h || !h.over || !r) return false;
+    const p = h.players[s]; if (p ? !p.folded : !st.seats[s].out) return false;
+    return r.showdown ? r.hands.some((x) => x.seat !== s) : h.board.length >= 3 && r.pots[0].winners[0] !== s;
+  }
+  function gqWait() { // 맞히는 중이면 다음 판을 최대 30초 기다림
+    const st = H.st; if (!O.set.gq || !st || Date.now() - (H.overAt || 0) > 30000) return false;
+    const hostPend = gqNeed(st, HOST) && !(O.gq && O.gq.hand === st.handNo && O.gq.i >= O.gq.list.length);
+    const guestPend = gqNeed(st, GUEST) && !(H.req && H.req.gqDone === st.handNo);
+    return hostPend || guestPend;
+  }
   const bothOut = () => !!H.st && H.st.seats[HOST].out && H.st.seats[GUEST].out;
   function endNow() { // 두 사람 다 탈락한 뒤 '게임 끝내기': 남은 AI 순위는 지금 칩(이번 판에 건 칩 포함) 순서
     const st = H.st; if (!st || H.room.phase !== 'play' || !bothOut()) return;
@@ -4287,7 +4300,7 @@ const OL = (() => {
     if (H.rbWaitUntil) { if (Date.now() >= H.rbWaitUntil) endGame(); else draw(); return; }
     updatePause(); if (H.pause) return;
     const h = st.hand;
-    if (h.over) { if (st.finished) { if (!H.endAt || Date.now() >= H.endAt) { H.endAt = 0; endGame(); } return; } if (H.nextAt && Date.now() >= H.nextAt) { H.nextAt = 0; newHand(); } return; }
+    if (h.over) { if (st.finished) { if (!H.endAt || Date.now() >= H.endAt) { H.endAt = 0; endGame(); } return; } if (H.nextAt && Date.now() >= H.nextAt) { if (gqWait()) return; H.nextAt = 0; newHand(); } return; }
     if (H.deadline && Date.now() > H.deadline && isHuman(h.toAct)) { const s = h.toAct; H.deadline = 0; doAct(s, G.timeoutAction(st)); }
   }
   // ── 나갔다 들어오기: 누가 나가 있으면 게임 전체를 멈추고 최대 5분 기다림 ──
@@ -4343,6 +4356,7 @@ const OL = (() => {
         v.places = st.seats.map((x) => x.place || 0); v.log = h ? h.log : [];
         v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid; v.kicked = st.kicked || [];
         v.aiCards = h && h.over ? h.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; // AI 패 보기용
+        v.gw = gwOf(st); // 족보 맞히기: 폴드로 이긴 사람 패(판 끝난 뒤에만)
         v.snap = h && !h.over && h.toAct === GUEST ? AI.__sanitize(st, -1) : null; // 친구 휴대폰이 자기 결정 채점에 씀(패·덱 없음)
       }
       saveLive();
@@ -4456,7 +4470,7 @@ const OL = (() => {
   function viewNow() { // 내 눈에 보이는 상태
     if (O.isHost) {
       const st = H.st; if (!st) return null;
-      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt;
+      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st);
       v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.kicked = st.kicked || [];
       return v;
     }
@@ -4485,6 +4499,7 @@ const OL = (() => {
       <h2>연습 도움 (방장과 친구 모두 똑같이)</h2>
       <label class="tg">게임 중에도 내 승률 보기 <input type="checkbox" id="oeqt" ${O.set.eq ? 'checked' : ''}></label>
       <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="orkt" ${O.set.rk !== false ? 'checked' : ''}></label>
+      <label class="tg">족보 맞히기 모드 (내가 폴드·탈락한 판에서 족보 맞히기 · 조금 느려져요) <input type="checkbox" id="ogqt" ${O.set.gq ? 'checked' : ''}></label>
       <button class="btn raise" data-oa="create">방 만들기</button>
       <h2 style="margin-top:8px">코드로 들어가기 (친구)</h2>
       <div class="row"><input id="ocode" maxlength="5" placeholder="방 코드 5자리" style="flex:1;min-width:0;font:inherit;font-size:18px;letter-spacing:4px;text-transform:uppercase;border:2px solid #e3e6ea;border-radius:12px;padding:8px 12px"><button class="btn call" data-oa="join" style="flex:0 0 96px">들어가기</button></div>
@@ -4503,12 +4518,12 @@ const OL = (() => {
       <button class="btn ${O.myReady ? 'fold' : 'raise'}" data-oa="${O.myReady ? 'unready' : 'ready'}">${O.myReady ? '준비 취소' : '준비'}</button>
       <button class="btn fold" data-oa="leave">나가기</button></div>`;
   }
-  function huTable(v, M, ro, roOn, bd, winSeats, secs) { // 온라인 1:1 탁자(AI 대전 1:1과 같은 배치)
+  function huTable(v, M, ro, roOn, bd, winSeats, secs, gHide = () => false, gShow = () => null) { // 온라인 1:1 탁자(AI 대전 1:1과 같은 배치)
     const h = v.hand, o = M === HOST ? GUEST : HOST, op = h.players[o] || {}, turn = !h.over && h.toAct === o;
     const ob = h.over ? 0 : op.bet || 0, mb = h.over ? 0 : (h.players[M] || {}).bet || 0;
     const pot = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0) - ob - mb;
     const status = turn ? tl(secs) : esc((v.last && v.last[o]) || (op.folded ? '폴드' : ''));
-    const hole = op.cards ? op.cards.map((c) => card(c, winSeats.includes(o) ? 'win' : '')).join('') : op.folded ? '' : '<div class="card back"></div><div class="card back"></div>'; // (여기서 back()은 온라인 '돌아오기' 함수라 쓰면 안 됨)
+    const gs = gShow(o), hole = gHide(o) ? '<div class="card back"></div><div class="card back"></div>' : gs && !op.cards ? gs.map((c) => card(c, 'peek')).join('') : op.cards ? op.cards.map((c) => card(c, winSeats.includes(o) ? 'win' : '')).join('') : op.folded ? '' : '<div class="card back"></div><div class="card back"></div>'; // (여기서 back()은 온라인 '돌아오기' 함수라 쓰면 안 됨)
     return `<div class="table ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div><div class="logo">홀덤의 신</div>${FX.bar(ro, M, who)}
       <div class="seat opp ${turn ? 'turn' : ''}"><div class="ava">${esc(who(o)).slice(0, 2)}</div><div><div class="nm">${esc(who(o))}</div><div class="stk">${n(FX.stackShown(ro, h, o, v.seats[o].stack))}</div><div class="bubble">${status}</div></div></div>
       <div class="hole">${hole}</div><div class="dbtn" style="${v.button === o ? 'top:10px;right:22%' : 'bottom:6px;right:22%'}">D</div>
@@ -4517,20 +4532,31 @@ const OL = (() => {
   }
   function renderGame(v) {
     const h = v.hand, M = me(), L = v.legal;
+    if (O.gqGid !== O.gid) { O.gqGid = O.gid; O.gqs = { n: 0, ok: 0 }; }
+    if (!h.over) O.gq = null;
+    else if (O.set.gq && h.result && (!O.gq || O.gq.hand !== v.handNo)) { // 내가 폴드했거나 탈락해서 구경 중인 판
+      const r = h.result, mp = h.players[M], mine = mp && mp.cards || [];
+      const tg = !(mp ? mp.folded : v.seats[M].out) ? [] : r.showdown ? r.hands.filter((x) => x.seat !== M).map((x) => ({ seat: x.seat, cards: x.cards })) : v.gw && v.gw.seat !== M && h.board.length >= 3 ? [{ seat: v.gw.seat, cards: v.gw.cards }] : [];
+      O.gq = { hand: v.handNo, i: 0, opts: gqOpts(h.board, mine), list: tg.map((x) => ({ seat: x.seat, cards: x.cards, ans: -1, truth: E.category(E.evaluate([...x.cards, ...h.board])) })) };
+      if (!tg.length) O.gq.i = 0;
+    }
+    const gq = O.gq && O.gq.hand === v.handNo ? O.gq : null, gqA = !!(gq && gq.i < gq.list.length);
+    const gHide = (i) => !!(gq && gq.list.some((x) => x.seat === i && x.ans === -1)), gShow = (i) => { const x = gq && gq.list.find((y) => y.seat === i && y.ans >= 0); return x ? x.cards : null; };
     const ro = FX.plan(O.code + '-' + v.handNo, h, draw, v.log), roOn = !!(ro && ro.active), bd = roOn ? h.board.slice(0, ro.k) : h.board; // 올인 런아웃 연출
     const lvNo = h.level, inLv = (v.handNo - 1) % O.set.per, left = O.set.per - inLv, capped = O.set.per === 6 && lvNo >= 8; // 빠른 핸드 마지막 단계
-    const winSeats = h.over && h.result && !roOn ? h.result.pots.flatMap((p) => p.winners) : [];
+    const winSeats = h.over && h.result && !roOn && !gqA ? h.result.pots.flatMap((p) => p.winners) : [];
     const secs = v.deadline ? Math.max(0, Math.ceil((v.deadline - Date.now()) / 1000)) : 0;
     const seats = v.seats.map((sv, i) => {
       if (i === M) return '';
       const k = (i - M + NP) % NP, p = h.players[i], fold = p && p.folded, out = sv.out && !roOn; // 런아웃 중엔 탈락을 아직 안 보여 줌
       const pk = h.over && !roOn && O.peekFor === v.handNo && (O.peekUntil || 0) > Date.now() && v.aiCards && v.aiCards[i] && !p.cards ? v.aiCards[i] : null;
-      const cards = !p ? '' : pk ? pk.map((c) => card(c, 'mini2 peek')).join('') : fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
+      const gs = gShow(i);
+      const cards = !p ? '' : gHide(i) ? (fold ? '' : '<div class="card back mini2"></div><div class="card back mini2"></div>') : gs && !p.cards ? gs.map((c) => card(c, 'mini2 peek')).join('') : pk ? pk.map((c) => card(c, 'mini2 peek')).join('') : fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
       const turn = !h.over && h.toAct === i;
       const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? tl(secs) : '생각 중…') : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
       return `<div class="mseat ${NP === 10 ? 'ten' : ''} ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${NP === 10 ? pos10(k) : POS[k]}">
         <div class="mnm">${who(i)}${v.button === i ? ' <span class="dmini">D</span>' : ''}</div><div class="mstk">${out ? (v.places[i] ? v.places[i] + '등' : '탈락') : n(FX.stackShown(ro, h, i, sv.stack))}</div>
-        <div class="mcards">${cards}</div>${FX.seatEq(ro, i, M)}<div class="bubble">${status}${p && p.bet && !h.over ? ' · ' + chipPile(p.bet, 6) + n(p.bet) : ''}</div></div>`;
+        <div class="mcards">${cards}</div>${gqA ? '' : FX.seatEq(ro, i, M)}<div class="bubble">${status}${p && p.bet && !h.over ? ' · ' + chipPile(p.bet, 6) + n(p.bet) : ''}</div></div>`;
     }).join('');
     const pot = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0);
     const mine = h.players[M] && h.players[M].cards;
@@ -4548,7 +4574,11 @@ const OL = (() => {
       : rbLeft > 0 ? `<div class="row"><button class="btn raise" data-oa="rebuy">리바인 (${n(O.set.stack)}칩 · ${rbLeft}번 남음)</button></div>${v.rbWait ? `<div class="note">${Math.max(0, Math.ceil((v.rbWait - Date.now()) / 1000))}초 안에 안 하면 게임이 끝나요</div>` : ''}` : '';
     const ctl = (() => {
       if (h.over && roOn) return '<div class="note" style="font-size:14px;color:var(--ink)">카드를 펼치는 중…</div>';
-      if (h.over) return `<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${v.aiCards && v.aiCards.some((x) => x) ? `<div class="row"><button class="pill pkb" data-oa="peek">${O.peekFor === v.handNo && peekLeft(O.peekUntil || 0) ? `AI 패 ${peekLeft(O.peekUntil)}초` : 'AI 패 보기'}</button></div>` : ''}${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
+      const fb = gq ? gq.list.filter((x) => x.ans >= 0).map((x) => `${who(x.seat)} ${x.ans === x.truth ? '<b style="color:#1f8a5b">맞혔어요!</b>' : `<b style="color:var(--coral)">아쉬워요</b> · 정답 ${GQN[x.truth]}`}`).join('<br>') : '';
+      if (h.over && gqA) { const x = gq.list[gq.i];
+        return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:16px;color:var(--ink)"><b>${who(x.seat)}의 족보는?</b>${gq.list.length > 1 ? ` (${gq.i + 1}/${gq.list.length})` : ''}</div>
+          <div class="gqo">${gq.opts.map((k) => `<button class="pill" data-ogq="${k}">${GQN[k]}</button>`).join('')}</div><div class="note" style="font-size:12px">바닥에서 나올 수 없는 족보는 뺐어요</div><div class="row"><button class="pill" data-oa="ogqskip">건너뛰기</button></div>`; }
+      if (h.over) return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${v.aiCards && v.aiCards.some((x) => x) ? `<div class="row"><button class="pill pkb" data-oa="peek">${O.peekFor === v.handNo && peekLeft(O.peekUntil || 0) ? `AI 패 ${peekLeft(O.peekUntil)}초` : 'AI 패 보기'}</button></div>` : ''}${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
       if (v.seats[M].out) return (rbRow || `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`) + '<div class="row"><button class="pill" data-oa="review">내 복기 보기</button><button class="pill" data-oa="analysis">전체 분석</button></div>';
       if (!L) return `<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
       if (O.raise) return betPad(O.raise, L, 'obp') + `<div class="row"><button class="btn fold" data-oa="rcancel">취소</button><button class="btn raise" data-oa="rconfirm" id="ocf">${rLabel(L, h)}</button></div>`;
@@ -4561,7 +4591,7 @@ const OL = (() => {
       <div style="text-align:right">${capped ? '<small>블라인드</small><b>더 안 오름</b>' : `<small>다음 단계까지</small><b>${left}핸드</b>`}</div></div>
       <div class="prog"><i style="width:${capped ? 100 : (inLv / O.set.per) * 100}%"></i></div>
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}${pauseNote(v)}<div class="note" style="font-size:11px">연결: ${net && net.live ? '서버 실시간' : ch ? '빠른 통로' + (O.isHost ? '' : ' (받은 ' + chGot + ')') : '저장소 직접 확인(1.5초마다)' + (chErr ? ' · ' + chErr : '')}${!O.isHost && Lat.last !== null ? ' · 내 행동 반영까지 ' + Lat.last.toFixed(1) + '초' : ''}</div>
-      ${NP === 2 ? huTable(v, M, ro, roOn, bd, winSeats, secs) : `<div class="table multi ${NP === 10 ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div>${seats}${FX.bar(ro, M, who)}
+      ${NP === 2 ? huTable(v, M, ro, roOn, bd, winSeats, secs, gHide, gShow) : `<div class="table multi ${NP === 10 ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div>${seats}${FX.bar(ro, M, who)}
         <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div></div></div>`}
       <div class="sheet"><div class="me"><div class="cards"${mine ? ` data-hid="ol-${v.handNo}" data-hc="${mine.join(',')}"` : ''}>${mine ? mine.map((c) => card(c, 'big' + (winSeats.includes(M) ? ' win' : ''))).join('') : ''}</div>
         <div class="info"><span class="nm">나 · 남은 칩${v.button === M ? ' · 버튼(D)' : ''}${h.players[M] && h.players[M].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[M].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, M, v.seats[M].stack))}${FX.seatEq(ro, M, M)}</span>
@@ -4614,7 +4644,7 @@ const OL = (() => {
   function renderEnd(v) {
     const M = me(), rows = v.seats.map((s, i) => [v.places[i] || 1, i]).sort((a, b) => a[0] - b[0]);
     return `<div class="hero"><h1>${v.places[M] === 1 ? 'WIN' : (v.places[M] || 1) + '등'}</h1><p>${v.handNo}핸드</p></div><div class="setup">
-      ${rows.map(([pl, i]) => `<div class="eq">${pl}등 · <b>${who(i)}</b></div>`).join('')}
+      ${rows.map(([pl, i]) => `<div class="eq">${pl}등 · <b>${who(i)}</b></div>`).join('')}${O.gqs && O.gqs.n ? `<div class="note">족보 맞히기 <b>${O.gqs.n}번 중 ${O.gqs.ok}번</b></div>` : ''}
       <div class="row"><button class="pill" data-oa="review">복기 보기</button><button class="pill" data-oa="analysis">전체 분석</button></div>
       <button class="btn ${O.myReady ? 'fold' : 'raise'}" data-oa="${O.myReady ? 'unready' : 'ready'}">${O.myReady ? '재대결 기다리는 중 (취소)' : '재대결 준비'}</button>
       <button class="btn fold" data-oa="leave">나가기</button></div>`;
@@ -4688,9 +4718,11 @@ const OL = (() => {
     root.querySelectorAll('[data-ost]').forEach((b) => (b.onclick = () => { O.set.stack = +b.dataset.ost; draw(); }));
     root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; if (O.set.per === 6) O.set.stack = 40000; draw(); }));
     root.querySelectorAll('[data-otm]').forEach((b) => (b.onclick = () => { O.set.time = +b.dataset.otm; draw(); }));
+    root.querySelectorAll('[data-ogq]').forEach((b) => (b.onclick = () => { const q = O.gq; if (!q || q.i >= q.list.length) return; const x = q.list[q.i]; x.ans = +b.dataset.ogq; O.gqs.n++; if (x.ans === x.truth) O.gqs.ok++; q.i++; if (q.i >= q.list.length) gqDone(q); draw(); }));
     const oeq = root.querySelector('#oeqt'), ork = root.querySelector('#orkt');
     if (oeq) oeq.onchange = () => { O.set.eq = oeq.checked; };
     if (ork) ork.onchange = () => { O.set.rk = ork.checked; };
+    const ogq = root.querySelector('#ogqt'); if (ogq) ogq.onchange = () => { O.set.gq = ogq.checked; };
     root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.hist = O.raise.hist || []; O.raise.hist.push(O.raise.to); O.raise.to = +b.dataset.oto; O.raise.msg = null; draw(); }));
     root.querySelectorAll('[data-obp]').forEach((b) => (b.onclick = () => { if (!L || !O.raise) return; betApply(O.raise, L, v.hand, b.dataset.obp); draw(); }));
     root.querySelectorAll('[data-a=rclose]').forEach((b) => (b.onclick = () => { O.rankOpen = false; rkClosed(); draw(); }));
@@ -4714,6 +4746,7 @@ const OL = (() => {
         if (O.isHost) { H.mpHost = on; updatePause(); draw(); } else { O.mpWant = on; ref(reqP()).update({ mpause: on }).catch(() => {}); draw(); } }
       else if (a === 'leaveask') { O.leaveAsk = true; draw(); }
       else if (a === 'leaveno') { O.leaveAsk = false; draw(); }
+      else if (a === 'ogqskip') { const q = O.gq; if (q) { q.list.forEach((x) => { if (x.ans === -1) x.ans = -2; }); q.i = q.list.length; gqDone(q); } draw(); }
       else if (a === 'endnow') { O.leaveAsk = false; O.raise = null; if (O.isHost) endNow(); else ref(reqP()).update({ endnow: Gs.view && Gs.view.gid }).catch(() => {}); draw(); }
       else if (a === 'leaveyes') { O.leaveAsk = false; O.raise = null; O.left = true;
         if (O.isHost) { H.hostLeft = true; H.room.away = true; updatePause(); publish(); } else ref(reqP()).update({ away: true }).catch(() => {});
