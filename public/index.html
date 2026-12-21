@@ -218,7 +218,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-21T14:40";
+window.__APPV="2026-12-21T22:20";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -4146,6 +4146,7 @@ const OL = (() => {
     updatePause();
     if ((H.room.phase === 'lobby' || H.room.phase === 'end') && H.room.readyG !== !!r.ready) { H.room.readyG = !!r.ready; await ref(roomP()).update({ readyG: H.room.readyG }); maybeStart(); }
     if (H.room.phase === 'play' && r.act && r.act.seq === H.seq && r.act.seq !== H.gSeq) { H.gSeq = r.act.seq; humanAct(GUEST, r.act.a); }
+    if (H.room.phase === 'play' && H.st && r.endnow && r.endnow === H.st.gid) endNow(); // 친구가 '게임 끝내기'
     if (H.room.phase === 'play' && H.st && r.rebuy && r.rebuy.g === H.st.gid && r.rebuy.n > rbUsed(GUEST)) rebuy(GUEST); // 이번 게임 요청만
     draw();
   }
@@ -4191,9 +4192,10 @@ const OL = (() => {
     H.deadline = 0; H.thinking = s; publish();
     const humansIn = [HOST, GUEST].some((x) => !st.seats[x].out);
     setTimeout(() => {
+      if (H.room.phase !== 'play' || H.st !== st) return; // 그사이 게임을 끝냈으면 멈춤
       const t0 = Date.now(), d = AI.decide(st, s, O.set.lv, H.mem[s]);
       const wait = window.__fastAI ? 0 : humansIn ? Math.min(600, 250 + d.think * 0.06) : 80; // AI는 약 0.4~0.55초 안에 행동 // 사람이 다 탈락하면 빨리 진행
-      setTimeout(() => { H.thinking = -1; doAct(s, d.action); }, Math.max(0, wait - (Date.now() - t0)));
+      setTimeout(() => { if (H.room.phase !== 'play' || H.st !== st) return; H.thinking = -1; doAct(s, d.action); }, Math.max(0, wait - (Date.now() - t0)));
     }, 30);
   }
   function actTxt(a, h, st, s) {
@@ -4244,6 +4246,13 @@ const OL = (() => {
     const w = st.seats.findIndex((x) => !x.out);
     const rest = st.seats.map((x, s) => s).filter((s) => s !== w).sort((a, b) => (st.bustAt[b] - st.bustAt[a]) || (st.seats[a].place - st.seats[b].place));
     st.seats[w].place = 1; rest.forEach((s, i) => { st.seats[s].place = i + 2; });
+  }
+  const bothOut = () => !!H.st && H.st.seats[HOST].out && H.st.seats[GUEST].out;
+  function endNow() { // 두 사람 다 탈락한 뒤 '게임 끝내기': 남은 AI 순위는 지금 칩(이번 판에 건 칩 포함) 순서
+    const st = H.st; if (!st || H.room.phase !== 'play' || !bothOut()) return;
+    const tot = (x) => st.seats[x].stack + ((st.hand && st.hand.players[x] && st.hand.players[x].committed) || 0);
+    st.seats.map((x, i) => i).filter((i) => !st.seats[i].out).sort((a, b) => tot(b) - tot(a)).forEach((i, k) => { st.seats[i].place = k + 1; });
+    st.finished = true; H.endAt = 0; H.nextAt = 0; H.pause = null; H.pendingAI = false; endGame();
   }
   function endGame() { finalPlaces(); H.room.phase = 'end'; O.phase = 'end'; H.deadline = 0; H.rbWaitUntil = 0; publish(); }
   function tick() {
@@ -4586,7 +4595,7 @@ const OL = (() => {
   // 레이즈 막대(내 칩 옆, 100단위)
   const rMin = (L) => Math.min(L.maxRaiseTo, Math.ceil(L.minRaiseTo / 100) * 100);
   const rFrac = (L) => (L.maxRaiseTo > 0 ? O.raise.to / L.maxRaiseTo : 1); // 막대 맨 아래 = 0
-  const rLabel = (L, h) => (O.raise.to === L.maxRaiseTo ? '올인 ' : (h.currentBet === 0 ? '벳 ' : '레이즈 ')) + n(O.raise.to);
+  const rLabel = (L, h) => (O.raise.to === L.maxRaiseTo ? '올인 ' : (h.currentBet === 0 ? '벳 ' : '레이즈 ')) + n(O.raise.to || 0);
   function rBar(L) { const f = rFrac(L) * 100; return `<div class="vs inrow"><span data-oto="${L.maxRaiseTo}">올인</span><div class="vt" id="ovt"><i style="height:${f}%"></i><b style="bottom:${f}%"><em>${O.raise.to === L.maxRaiseTo ? '올인' : n(O.raise.to)}</em></b></div><span data-oto="0">0</span></div>`; }
   function olHtml() {
     if (O.phase === 'menu') return renderMenu();
@@ -4594,6 +4603,7 @@ const OL = (() => {
     const v = viewNow();
     if (!v || !v.hand) return renderLobby();
     if ((O.isHost ? H.room.phase : Gs.room && Gs.room.phase) === 'end') return renderEnd(v);
+    if (O.leaveAsk && v.seats[HOST].out && v.seats[GUEST].out) return renderGame(v) + `<div class="ov" data-oa="leaveno"><div class="panel" role="dialog" aria-label="게임 끝내기 확인" onclick="event.stopPropagation()"><h2>게임을 끝낼까요?</h2><div class="note" style="text-align:left;font-size:14px">두 사람 모두 탈락해서 지금은 AI끼리 순위를 정하고 있어요. 끝내면 남은 AI 순위는 <b>지금 칩이 많은 순서</b>로 정하고, <b>바로 새 게임</b>을 시작할 수 있어요.</div><div class="row"><button class="btn call" data-oa="leaveno">계속 보기</button><button class="btn raise" data-oa="endnow">게임 끝내기</button></div></div></div>`;
     return renderGame(v) + pauseBox(v) + (!O.leaveAsk ? '' : `<div class="ov" data-oa="leaveno"><div class="panel" role="dialog" aria-label="나가기 확인" onclick="event.stopPropagation()"><h2>게임을 나갈까요?</h2><div class="note" style="text-align:left;font-size:14px">나가 있는 동안 게임이 멈춰요. <b>5분 안에 돌아오지 않으면 탈락</b>해요. 시작 화면의 "온라인 게임으로 돌아가기"로 돌아올 수 있어요.</div><div class="row"><button class="btn call" data-oa="leaveno">계속하기</button><button class="btn raise" data-oa="leaveyes">나가기</button></div></div></div>`);
   }
   // ── 복기: 내 결정마다 AI 대전과 같은 채점(각자 휴대폰에서, 내 패만 앎) ──
@@ -4677,6 +4687,7 @@ const OL = (() => {
         if (O.isHost) { H.mpHost = on; updatePause(); draw(); } else { O.mpWant = on; ref(reqP()).update({ mpause: on }).catch(() => {}); draw(); } }
       else if (a === 'leaveask') { O.leaveAsk = true; draw(); }
       else if (a === 'leaveno') { O.leaveAsk = false; draw(); }
+      else if (a === 'endnow') { O.leaveAsk = false; O.raise = null; if (O.isHost) endNow(); else ref(reqP()).update({ endnow: Gs.view && Gs.view.gid }).catch(() => {}); draw(); }
       else if (a === 'leaveyes') { O.leaveAsk = false; O.raise = null; O.left = true;
         if (O.isHost) { H.hostLeft = true; H.room.away = true; updatePause(); publish(); } else ref(reqP()).update({ away: true }).catch(() => {});
         S.screen = 'start'; appRender(); }
