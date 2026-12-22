@@ -208,7 +208,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .sw{width:100%;height:34px;border-radius:8px;border:3px solid;box-sizing:border-box}.swc{display:flex;justify-content:center;flex-wrap:wrap;gap:1px}
 .top:has(.xbtn){gap:6px;padding:10px 12px}.top:has(.xbtn)>div{min-width:0}.top:has(.xbtn)>div:nth-child(2){flex:1}.top:has(.xbtn) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top.hasp{padding:10px 10px;gap:6px}.top.hasp>div{white-space:nowrap}.top.hasp>div:nth-of-type(1){flex:1;min-width:0}.top.hasp>div:nth-of-type(1) small{overflow:hidden;text-overflow:ellipsis}.top.hasp small{font-size:11px}.top.hasp b{font-size:14px}.xbtn.pz{padding:0 8px;display:inline-flex;align-items:center;gap:5px}.xbtn.pz i{width:9px;height:11px;border-left:3px solid #fff;border-right:3px solid #fff;box-sizing:border-box}
-.gqo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
+.gqo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}.gqo .pill{white-space:nowrap;flex:0 0 auto;width:auto;min-width:0;padding-left:11px;padding-right:11px;font-size:14px}.gql{font-size:13px;color:var(--ink);background:rgba(0,0,0,.04);border-radius:10px;padding:6px 10px;line-height:1.5}
 .xbtn{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:0 10px;min-height:36px}
 .qk{display:flex;gap:6px}.qk .pill{min-height:36px;font-size:13px;font-weight:700}.qk .pill:disabled{opacity:.4}
 .cbts{display:flex;justify-content:space-between;gap:2px}.cbtn{border:0;background:none;padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;cursor:pointer}.cbtn:active{transform:scale(.92)}.cbtn:disabled{opacity:.35}.cbtn svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
@@ -219,7 +219,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-22T00:10";
+window.__APPV="2026-12-22T11:10";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2901,6 +2901,16 @@ function sameAct(a, b) {
   return true;
 }
 const GQN = ['하이카드', '원페어', '투페어', '트리플', '스트레이트', '플러시', '풀하우스', '포카드', '스트레이트 플러시'];
+function actLine(log, seat) { // 족보 맞히기용: 그 사람이 거리마다 한 행동
+  const SN = { preflop: '프리플롭', flop: '플롭', turn: '턴', river: '리버' }, by = {}, agg = {};
+  (log || []).forEach((e) => { if (!e.street) return;
+    const st = e.street, first = !agg[st];
+    if (e.type === 'raise') agg[st] = true;
+    if (e.seat !== seat) return;
+    const t = e.type === 'fold' ? '폴드' : e.type === 'check' ? '체크' : e.type === 'call' ? '콜' : (st !== 'preflop' && first ? '벳 ' : '레이즈 ') + Number(e.to).toLocaleString();
+    (by[st] = by[st] || []).push(t); });
+  return ['preflop', 'flop', 'turn', 'river'].filter((k) => by[k]).map((k) => `<b>${SN[k]}</b> ${by[k].join(' → ')}`).join(' · ') || '행동 없음(블라인드만)';
+}
 function gqOpts(board, mine) { // 바닥에서 나올 수 있는 족보만
   const used = new Set([...board, ...mine]), ok = new Array(9).fill(false);
   for (let a = 0; a < 52; a++) if (!used.has(a)) for (let b = a + 1; b < 52; b++) if (!used.has(b)) ok[E.category(E.evaluate([a, b, ...board]))] = true;
@@ -3094,7 +3104,7 @@ function controls(L, h) {
   if (h.over && S.gq) {
     const q = S.gq, fb = q.list.filter((x) => x.ans >= 0).map((x) => `${esc(nameOf(x.seat))} ${x.ans === x.truth ? '<b style="color:#1f8a5b">맞혔어요!</b>' : `<b style="color:var(--coral)">아쉬워요</b> · 정답 ${GQN[x.truth]}`}`).join('<br>');
     if (q.i < q.list.length) { const x = q.list[q.i];
-      return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:16px;color:var(--ink)"><b>${esc(nameOf(x.seat))}의 족보는?</b>${q.list.length > 1 ? ` (${q.i + 1}/${q.list.length})` : ''}</div>
+      return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:16px;color:var(--ink)"><b>${esc(nameOf(x.seat))}의 족보는?</b>${q.list.length > 1 ? ` (${q.i + 1}/${q.list.length})` : ''}</div><div class="note gql">${actLine(h.log, x.seat)}</div>
         <div class="gqo">${q.opts.map((k) => `<button class="pill" data-gq="${k}">${GQN[k]}</button>`).join('')}</div><div class="note" style="font-size:12px">바닥에서 나올 수 없는 족보는 뺐어요</div><div class="row"><button class="pill" data-a="gqskip">건너뛰기</button></div>`; }
     S.gqFb = fb;
   } else S.gqFb = '';
@@ -4576,7 +4586,7 @@ const OL = (() => {
       if (h.over && roOn) return '<div class="note" style="font-size:14px;color:var(--ink)">카드를 펼치는 중…</div>';
       const fb = gq ? gq.list.filter((x) => x.ans >= 0).map((x) => `${who(x.seat)} ${x.ans === x.truth ? '<b style="color:#1f8a5b">맞혔어요!</b>' : `<b style="color:var(--coral)">아쉬워요</b> · 정답 ${GQN[x.truth]}`}`).join('<br>') : '';
       if (h.over && gqA) { const x = gq.list[gq.i];
-        return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:16px;color:var(--ink)"><b>${who(x.seat)}의 족보는?</b>${gq.list.length > 1 ? ` (${gq.i + 1}/${gq.list.length})` : ''}</div>
+        return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:16px;color:var(--ink)"><b>${who(x.seat)}의 족보는?</b>${gq.list.length > 1 ? ` (${gq.i + 1}/${gq.list.length})` : ''}</div><div class="note gql">${actLine(v.log || h.log, x.seat)}</div>
           <div class="gqo">${gq.opts.map((k) => `<button class="pill" data-ogq="${k}">${GQN[k]}</button>`).join('')}</div><div class="note" style="font-size:12px">바닥에서 나올 수 없는 족보는 뺐어요</div><div class="row"><button class="pill" data-oa="ogqskip">건너뛰기</button></div>`; }
       if (h.over) return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${v.aiCards && v.aiCards.some((x) => x) ? `<div class="row"><button class="pill pkb" data-oa="peek">${O.peekFor === v.handNo && peekLeft(O.peekUntil || 0) ? `AI 패 ${peekLeft(O.peekUntil)}초` : 'AI 패 보기'}</button></div>` : ''}${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
       if (v.seats[M].out) return (rbRow || `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`) + '<div class="row"><button class="pill" data-oa="review">내 복기 보기</button><button class="pill" data-oa="analysis">전체 분석</button></div>';
