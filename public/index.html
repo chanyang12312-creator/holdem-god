@@ -219,7 +219,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-22T11:10";
+window.__APPV="2026-12-25T20:00";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -4202,17 +4202,21 @@ const OL = (() => {
     clearInterval(timerT); timerT = setInterval(tick, 400);
     newHand();
   }
+  const AIO = () => !!(O.set && O.set.aio && O.set.np === 2); // 올인만 1:1(매 판 빅블라인드 10개)
+  function aioStacks(st, posted) { const h = st.hand; st.finished = false; [HOST, GUEST].forEach((s) => { st.seats[s].out = false; st.seats[s].place = null; st.seats[s].stack = 10 * h.bb - (posted && h.players[s] ? h.players[s].committed : 0); }); }
   function newHand() {
     const st = H.st; H.last = {}; H.encFor = -1;
     forceOuts(); if (st.finished) { markBusts(); endGame(); return; }
     applyRebuys();
-    G.startHand(st, { level: Math.floor(st.handNo / O.set.per) });
+    G.startHand(st, { level: AIO() ? 0 : Math.floor(st.handNo / O.set.per) });
+    if (AIO()) aioStacks(st, true);
     advance();
   }
   function advance() {
     const st = H.st, h = st.hand;
     if (h.over) {
       for (let s = 0; s < NP; s++) if (!isHuman(s) && h.players[s]) AI.learn(H.mem[s], st, s);
+      if (AIO() && h.result && H.aioFor !== st.handNo) { H.aioFor = st.handNo; const r = (st.aioRec = st.aioRec || { w: [0, 0], t: 0 }), ws = h.result.pots[0].winners; if (ws.length > 1) r.t++; else r.w[ws[0] === HOST ? 0 : 1]++; aioStacks(st, false); } // 전적 + 칩 다시 채움(탈락 없음)
       markBusts();
       recordHand(viewNow());
       if (st.finished) {
@@ -4251,6 +4255,7 @@ const OL = (() => {
     const L = G.legalActions(st);
     let ok = a.type === 'fold' || (a.type === 'check' && L.canCheck) || (a.type === 'call' && !L.canCheck);
     if (a.type === 'raise') ok = L.canRaise && a.to >= L.minRaiseTo && a.to <= L.maxRaiseTo;
+    if (AIO()) ok = a.type === 'fold' || (a.type === 'raise' && L.canRaise && a.to === L.maxRaiseTo) || (a.type === 'call' && !L.canRaise); // 올인만: 올인·폴드, 받을 땐 콜·폴드
     if (!ok) return;
     if (a.type === 'fold' && L.canCheck) a = { type: 'check' };
     doAct(s, a);
@@ -4284,6 +4289,7 @@ const OL = (() => {
     const rest = st.seats.map((x, s) => s).filter((s) => s !== w).sort((a, b) => (st.bustAt[b] - st.bustAt[a]) || (st.seats[a].place - st.seats[b].place));
     st.seats[w].place = 1; rest.forEach((s, i) => { st.seats[s].place = i + 2; });
   }
+  function aioRec(v) { const r = v.aio || { w: [0, 0], t: 0 }, mi = O.isHost ? 0 : 1; return `${r.w[mi]}승 ${r.w[1 - mi]}패${r.t ? ' ' + r.t + '무' : ''}`; }
   function gqDone(q) { if (!O.isHost) ref(reqP()).update({ gqDone: q.hand }).catch(() => {}); } // 친구가 다 맞혔다고 알림(방장은 자기 화면 상태로 앎)
   function gwOf(st) { const h = st && st.hand; if (!O.set.gq || !h || !h.over || !h.result || h.result.showdown || h.board.length < 3) return null; const w = h.result.pots[0].winners[0]; return h.players[w] ? { seat: w, cards: h.players[w].cards } : null; }
   function gqNeed(st, s) { // 이 사람이 이번 판에 맞힐 게 있는지(폴드했거나 탈락해서 구경 중)
@@ -4367,6 +4373,7 @@ const OL = (() => {
         v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid; v.kicked = st.kicked || [];
         v.aiCards = h && h.over ? h.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; // AI 패 보기용
         v.gw = gwOf(st); // 족보 맞히기: 폴드로 이긴 사람 패(판 끝난 뒤에만)
+        v.aio = st.aioRec || null;
         v.snap = h && !h.over && h.toAct === GUEST ? AI.__sanitize(st, -1) : null; // 친구 휴대폰이 자기 결정 채점에 씀(패·덱 없음)
       }
       saveLive();
@@ -4480,7 +4487,7 @@ const OL = (() => {
   function viewNow() { // 내 눈에 보이는 상태
     if (O.isHost) {
       const st = H.st; if (!st) return null;
-      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st);
+      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st); v.aio = st.aioRec || null;
       v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.kicked = st.kicked || [];
       return v;
     }
@@ -4500,10 +4507,10 @@ const OL = (() => {
     return `<div class="hero"><h1>홀덤의 신</h1><p>온라인 · ${O.set.np === 2 ? '친구와 1:1' : `2명 + AI ${(O.set.np || 6) - 2}명`}</p></div><div class="setup">
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}
       <h2>방 만들기 (방장)</h2>
-      <h2>인원</h2>${seg('np', [[2, '1:1 (AI 없음)'], [6, '6인 (AI 4명)'], [10, '10인 (AI 8명)']], O.set.np || 6)}
+      <h2>인원</h2>${seg('np', [[2, '1:1 (AI 없음)'], [6, '6인 (AI 4명)'], [10, '10인 (AI 8명)']], O.set.np || 6)}${(O.set.np || 6) === 2 ? `<h2>게임 방식</h2>${seg('aio', [[0, '일반'], [1, '올인만']], O.set.aio ? 1 : 0)}${O.set.aio ? '<div class="desc">매 판 둘 다 빅블라인드 10개로 새로 시작해요 · 올인 또는 폴드만 · 블라인드는 안 올라요 · 칩이 떨어질 일이 없어서 리바인이 필요 없어요</div>' : ''}` : ''}
       ${O.set.np === 2 ? '' : `<h2>AI 실력</h2>${seg('lv', Object.entries(LV).map(([k, [t]]) => [k, t]), O.set.lv)}`}
-      <h2>시작 칩</h2>${O.set.per === 6 ? seg('st', [[40000, '40,000 (빠른 핸드는 고정)']], 40000) : seg('st', [[15000, '15,000'], [40000, '40,000']], O.set.stack)}
-      <h2>블라인드가 오르는 간격</h2>${seg('per', [[6, '빠른 핸드'], [10, '10핸드'], [20, '20핸드'], [30, '30핸드']], O.set.per)}
+      ${O.set.aio && (O.set.np || 6) === 2 ? '' : `<h2>시작 칩</h2>${O.set.per === 6 ? seg('st', [[40000, '40,000 (빠른 핸드는 고정)']], 40000) : seg('st', [[15000, '15,000'], [40000, '40,000']], O.set.stack)}
+      <h2>블라인드가 오르는 간격</h2>${seg('per', [[6, '빠른 핸드'], [10, '10핸드'], [20, '20핸드'], [30, '30핸드']], O.set.per)}`}
       ${O.set.per === 6 ? `<div class="desc">6핸드마다 100/200 → 200/400 → 300/600 → 500/1000 → 1000/2000 → 1500/3000 → 2500/5000 → 5000/10000 → 15000/30000(여기서 멈춤)</div>` : ''}
       <h2>행동 시간</h2>${seg('tm', [[15, '15초'], [30, '30초'], [60, '60초'], [0, '무제한']], O.set.time)}${O.set.time ? '' : '<div class="desc">무제한이어도 한 차례에 10분이 지나면 체크(못 하면 폴드)로 넘어가요</div>'}
       <h2>연습 도움 (방장과 친구 모두 똑같이)</h2>
@@ -4590,7 +4597,8 @@ const OL = (() => {
           <div class="gqo">${gq.opts.map((k) => `<button class="pill" data-ogq="${k}">${GQN[k]}</button>`).join('')}</div><div class="note" style="font-size:12px">바닥에서 나올 수 없는 족보는 뺐어요</div><div class="row"><button class="pill" data-oa="ogqskip">건너뛰기</button></div>`; }
       if (h.over) return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${v.aiCards && v.aiCards.some((x) => x) ? `<div class="row"><button class="pill pkb" data-oa="peek">${O.peekFor === v.handNo && peekLeft(O.peekUntil || 0) ? `AI 패 ${peekLeft(O.peekUntil)}초` : 'AI 패 보기'}</button></div>` : ''}${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
       if (v.seats[M].out) return (rbRow || `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`) + '<div class="row"><button class="pill" data-oa="review">내 복기 보기</button><button class="pill" data-oa="analysis">전체 분석</button></div>';
-      if (!L) return `<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
+      if (!L) return AIO() ? '<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn raise" disabled>올인</button></div>' : `<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
+      if (AIO()) return `<div class="row"><button class="btn fold" data-oa="fold">폴드</button>${L.canRaise ? `<button class="btn raise" data-oa="aioall">올인 ${n(L.maxRaiseTo)}</button>` : `<button class="btn call" data-oa="call">${L.canCheck ? '체크' : '콜 ' + n(L.toCall)}</button>`}</div>`;
       if (O.raise) return betPad(O.raise, L, 'obp') + `<div class="row"><button class="btn fold" data-oa="rcancel">취소</button><button class="btn raise" data-oa="rconfirm" id="ocf">${rLabel(L, h)}</button></div>`;
       return `<div class="row"><button class="btn fold" data-oa="fold" ${L.canCheck ? 'disabled' : ''}>폴드</button>
         <button class="btn call" data-oa="call">${L.canCheck ? '체크' : (L.toCall >= v.seats[M].stack ? '올인 콜 ' : '콜 ') + n(L.toCall)}</button>
@@ -4598,8 +4606,8 @@ const OL = (() => {
     })();
     return `<div class="top ${v.seats[M].out ? '' : 'hasp'}"><button class="xbtn" data-oa="leaveask" aria-label="게임 나가기">나가기</button>${v.seats[M].out ? '' : '<button class="xbtn pz" data-oa="mpause" aria-label="일시정지"><i></i>일시정지</button>'}<div><b>홀덤의 신</b><small>${v.handNo}핸드 · ${esc(O.code)}</small></div>
       <div style="text-align:center"><small>${capped ? '마지막' : lvNo + 1 + '단계'} 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
-      <div style="text-align:right">${capped ? '<small>블라인드</small><b>더 안 오름</b>' : `<small>다음 단계까지</small><b>${left}핸드</b>`}</div></div>
-      <div class="prog"><i style="width:${capped ? 100 : (inLv / O.set.per) * 100}%"></i></div>
+      <div style="text-align:right">${AIO() ? `<small>내 전적</small><b>${aioRec(v)}</b>` : capped ? '<small>블라인드</small><b>더 안 오름</b>' : `<small>다음 단계까지</small><b>${left}핸드</b>`}</div></div>
+      ${AIO() ? '' : `<div class="prog"><i style="width:${capped ? 100 : (inLv / O.set.per) * 100}%"></i></div>`}
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}${pauseNote(v)}<div class="note" style="font-size:11px">연결: ${net && net.live ? '서버 실시간' : ch ? '빠른 통로' + (O.isHost ? '' : ' (받은 ' + chGot + ')') : '저장소 직접 확인(1.5초마다)' + (chErr ? ' · ' + chErr : '')}${!O.isHost && Lat.last !== null ? ' · 내 행동 반영까지 ' + Lat.last.toFixed(1) + '초' : ''}</div>
       ${NP === 2 ? huTable(v, M, ro, roOn, bd, winSeats, secs, gHide, gShow) : `<div class="table multi ${NP === 10 ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div>${seats}${FX.bar(ro, M, who)}
         <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div></div></div>`}
@@ -4724,6 +4732,7 @@ const OL = (() => {
   function bind(root) {
     const v = O.phase === 'play' || O.phase === 'end' ? viewNow() : null, L = v && v.legal;
     root.querySelectorAll('[data-onp]').forEach((b) => (b.onclick = () => { O.set.np = +b.dataset.onp; draw(); }));
+    root.querySelectorAll('[data-oaio]').forEach((b) => (b.onclick = () => { O.set.aio = +b.dataset.oaio === 1; draw(); }));
     root.querySelectorAll('[data-olv]').forEach((b) => (b.onclick = () => { O.set.lv = b.dataset.olv; draw(); }));
     root.querySelectorAll('[data-ost]').forEach((b) => (b.onclick = () => { O.set.stack = +b.dataset.ost; draw(); }));
     root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; if (O.set.per === 6) O.set.stack = 40000; draw(); }));
@@ -4745,6 +4754,7 @@ const OL = (() => {
       else if (a === 'unready') setReady(false);
       else if (a === 'leave') { liveClear(); clearInterval(beatT); stopAll(); O.phase = 'menu'; O.code = ''; O.myReady = false; H.st = null; Gs.view = null; draw(); }
       else if (a === 'fold') act({ type: 'fold' });
+      else if (a === 'aioall') { if (L && L.canRaise) act({ type: 'raise', to: L.maxRaiseTo }); }
       else if (a === 'call') act({ type: L.canCheck ? 'check' : 'call' });
       else if (a === 'raise') { O.raise = { to: 0 }; draw(); }
       else if (a === 'rcancel') { O.raise = null; draw(); }
