@@ -217,6 +217,11 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .emop .emot{display:flex;gap:6px;margin-bottom:8px}.emop .emot button{flex:1;padding:8px 0;border-radius:10px;border:1.5px solid var(--line,#e3e6ea);background:#fff;font-size:14px}.emop .emot button[aria-pressed=true]{background:var(--coral);color:#fff;border-color:var(--coral)}
 .emog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.emog button{font-size:26px;padding:6px 0;border-radius:10px;border:1.5px solid #e3e6ea;background:#fff}
 .emol{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.emol button{font-size:14px;padding:9px 4px;border-radius:10px;border:1.5px solid #e3e6ea;background:#fff;color:var(--ink)}
+.chatlog{background:#f6f7f8;border-radius:10px;padding:6px 8px;max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.chatlog .cm{max-width:78%;padding:5px 9px;border-radius:12px;font-size:13px;line-height:1.35;background:#fff;border:1px solid #e3e6ea;align-self:flex-start;word-break:break-all}.chatlog .cm.mine{background:var(--coral);color:#fff;border-color:var(--coral);align-self:flex-end}.chatlog .cm small{display:block;font-size:10px;opacity:.6}
+.chatin{display:flex;gap:6px;margin-top:8px}.chatin input{flex:1;min-width:0;font-size:16px;border:1.5px solid #e3e6ea;border-radius:10px;padding:8px 10px}.chatin button{background:var(--coral);color:#fff;border:0;border-radius:10px;padding:0 14px;font-size:14px;font-weight:600}
+.chatband{position:fixed;z-index:90;box-sizing:border-box;text-align:center;padding:6px 12px;font-size:15px;background:rgba(255,255,255,.96);color:#1d2330;box-shadow:0 2px 8px rgba(0,0,0,.15);pointer-events:none;word-break:break-all;animation:chatband 4s forwards}.chatband.mine{background:rgba(194,58,90,.94);color:#fff}
+@keyframes chatband{0%{opacity:0;transform:translateY(8px)}10%,85%{opacity:1;transform:translateY(0)}100%{opacity:0}}
 .emobub{position:fixed;transform:translate(-50%,-100%);z-index:90;background:#fff;color:#1d2330;border:2px solid var(--coral);border-radius:14px;padding:4px 11px;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.2);pointer-events:none;animation:emobub 2.5s forwards}
 @keyframes emobub{0%{transform:translate(-50%,-100%) scale(.3);opacity:0}12%{transform:translate(-50%,-100%) scale(1.1);opacity:1}20%,85%{transform:translate(-50%,-100%) scale(1);opacity:1}100%{transform:translate(-50%,-100%) scale(1);opacity:0}}
 .xbtn{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:0 10px;min-height:36px}
@@ -229,7 +234,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-28T01:30";
+window.__APPV="2026-12-28T02:30";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2681,6 +2686,7 @@ const card = (c, cls = '') => LOOK.card === 'classic' ? `<div class="card cl ${c
 window.__card = (c, cls) => card(c, cls); // 시험용
 const back = (cls = '') => `<div class="card back ${cls}"></div>`;
 const n = (x) => x.toLocaleString('ko-KR');
+const cleanChat = (t) => (typeof t === 'string' ? t.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 30) : '');
 const EMO_FACES = ['👍', '😂', '😱', '😭', '😡', '🤔', '🔥', '😎', '🙏', '💸', '🐢', '⏱️'];
 const EMO_LINES = ['블러프지?', '나이스 콜!', '운 좋네 ㅋㅋ', '빨리 좀 해~', '올인 각이다', '이번엔 진짜야', '졌다... GG', '한 판 더?', '쫄았냐?', '와 그걸 맞히네', '그걸 콜해?', '잘 쳤다 👍'], EMO_ALL = [...EMO_FACES, ...EMO_LINES];
 function blindToast(level, per, kind = 'up') { // 블라인드 알림: 화면 중앙 위(맨 위 막대 아래쪽 끝)에 금색 띠
@@ -4203,6 +4209,7 @@ const OL = (() => {
   }
   async function onReq(r) {
     H.req = r; if (!r) return; lastRecv = Date.now();
+    if (r.chat && r.chat.id && r.chat.id !== H.chatGid) { H.chatGid = r.chat.id; const t = cleanChat(r.chat.t); if (t) { H.chat = [...(H.chat || []), { seat: GUEST, t, id: r.chat.id }].slice(-10); if (H.room.phase === 'play') publish(); } }
     if (r.emo && r.emo.id && r.emo.id !== H.emoGid && EMO_ALL.includes(r.emo.s)) { H.emoGid = r.emo.id; H.emo = { seat: GUEST, s: r.emo.s, id: r.emo.id }; if (H.room.phase === 'play') publish(); }
     if (r.pub && (H.room.guest !== r.uid || JSON.stringify(r.pub) !== H.gPub)) {
       await derive(r.pub); H.gPub = JSON.stringify(r.pub); H.encFor = -1;
@@ -4319,6 +4326,19 @@ const OL = (() => {
     st.seats[w].place = 1; rest.forEach((s, i) => { st.seats[s].place = i + 2; });
   }
   function aioRec(v) { const r = v.aio || { w: [0, 0], t: 0 }, mi = O.isHost ? 0 : 1; return `${r.w[mi]}승 ${r.w[1 - mi]}패${r.t ? ' ' + r.t + '무' : ''}`; }
+  function sendChat(t0) { // 채팅: 30자, 최근 10개
+    const t = cleanChat(t0); if (!t) return; const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    O.chatSeen = [...(O.chatSeen || []), id]; showChat(me(), t);
+    if (O.isHost) { H.chat = [...(H.chat || []), { seat: HOST, t, id }].slice(-10); publish(); } else ref(reqP()).update({ chat: { t, id } }).catch(() => {});
+  }
+  function showChat(seat, t) { // 화면 가운데를 가로지르는 띠 4초
+    const tb = document.querySelector('.table') || document.querySelector('.app'), r = tb ? tb.getBoundingClientRect() : { top: 200, height: 0 }, ap = (document.querySelector('.app') || document.body).getBoundingClientRect();
+    document.querySelectorAll('.chatband').forEach((e) => e.remove());
+    const b = document.createElement('div'); b.className = 'chatband' + (seat === me() ? ' mine' : '');
+    const w = document.createElement('b'); w.textContent = seat === me() ? '나' : O.isHost ? '친구' : '방장'; b.appendChild(w); b.appendChild(document.createTextNode(' · ' + t));
+    b.style.top = r.top + r.height * 0.24 + 'px'; b.style.left = ap.left + 'px'; b.style.width = ap.width + 'px';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 4100);
+  }
   function sendEmo(t) { // 감정표현 보내기(제한 없음): 내 화면엔 바로, 상대에겐 방장 화면 상태로
     if (!EMO_ALL.includes(t)) return; const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     showEmo(me(), t);
@@ -4415,7 +4435,7 @@ const OL = (() => {
         v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid; v.kicked = st.kicked || [];
         v.aiCards = h && h.over ? h.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; // AI 패 보기용
         v.gw = gwOf(st); // 족보 맞히기: 폴드로 이긴 사람 패(판 끝난 뒤에만)
-        v.aio = st.aioRec || null; v.emo = H.emo || null;
+        v.aio = st.aioRec || null; v.emo = H.emo || null; v.chat = H.chat || null;
         v.snap = h && !h.over && h.toAct === GUEST ? AI.__sanitize(st, -1) : null; // 친구 휴대폰이 자기 결정 채점에 씀(패·덱 없음)
       }
       saveLive();
@@ -4529,7 +4549,7 @@ const OL = (() => {
   function viewNow() { // 내 눈에 보이는 상태
     if (O.isHost) {
       const st = H.st; if (!st) return null;
-      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st); v.aio = st.aioRec || null; v.emo = H.emo || null;
+      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st); v.aio = st.aioRec || null; v.emo = H.emo || null; v.chat = H.chat || null;
       v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.kicked = st.kicked || [];
       return v;
     }
@@ -4543,7 +4563,7 @@ const OL = (() => {
   const who = (s) => (s === me() ? '나' : s === HOST ? '방장' : s === GUEST ? '친구' : 'AI ' + s);
   const pos10 = (k) => { const t = (k * 36 * Math.PI) / 180; return `left:${(50 - 40 * Math.sin(t)).toFixed(1)}%;top:${(51 + 43 * Math.cos(t)).toFixed(1)}%`; }; // 나는 아래, 9자리는 고르게
   const POS = [null, 'left:0;bottom:0', 'left:0;top:14%', 'left:50%;top:0;transform:translateX(-50%)', 'right:0;top:14%', 'right:0;bottom:0'];
-  function draw() { if (S.screen === 'online' && !(O.raise && O.dragging)) appRender(); }
+  function draw() { if (S.screen === 'online' && !(O.raise && O.dragging) && !(O.emoOpen && document.activeElement && document.activeElement.id === 'chatin')) appRender(); }
   function renderMenu() {
     const seg = (key, items, cur) => `<div class="seg">${items.map(([v, t]) => `<button data-o${key}="${v}" aria-pressed="${cur === v}">${t}</button>`).join('')}</div>`;
     return `<div class="hero"><h1>홀덤의 신</h1><p>온라인 · ${O.set.np === 2 ? '친구와 1:1' : `2명 + AI ${(O.set.np || 6) - 2}명`}</p></div><div class="setup">
@@ -4591,6 +4611,8 @@ const OL = (() => {
   }
   function renderGame(v) {
     const h = v.hand, M = me(), L = v.legal;
+    if (!O.chatSeen) O.chatSeen = (v.chat || []).map((c) => c.id); // 처음 들어왔을 땐 예전 것 안 띄움
+    else (v.chat || []).forEach((c) => { if (!O.chatSeen.includes(c.id)) { O.chatSeen.push(c.id); if (c.seat !== M && !O.emoMute) setTimeout(() => showChat(c.seat, c.t), 0); } });
     if (O.emoSeen === undefined) O.emoSeen = v.emo ? v.emo.id : null; // 처음 들어왔을 땐 예전 것 안 띄움
     else if (v.emo && v.emo.id !== O.emoSeen) { O.emoSeen = v.emo.id; const e = v.emo; if (e.seat !== M && !O.emoMute) setTimeout(() => showEmo(e.seat, e.s), 0); }
     if (O.lvGid !== O.gid) { O.lvGid = O.gid; O.lastLv = h.level; } else if (h.level > O.lastLv) { O.lastLv = h.level; blindToast(h.level, O.set.per); } // 블라인드 오름 알림
@@ -4726,9 +4748,11 @@ const OL = (() => {
     if ((O.isHost ? H.room.phase : Gs.room && Gs.room.phase) === 'end') return renderEnd(v);
     if (O.leaveAsk && v.seats[HOST].out && v.seats[GUEST].out) return renderGame(v) + `<div class="ov" data-oa="leaveno"><div class="panel" role="dialog" aria-label="게임 끝내기 확인" onclick="event.stopPropagation()"><h2>게임을 끝낼까요?</h2><div class="note" style="text-align:left;font-size:14px">두 사람 모두 탈락해서 지금은 AI끼리 순위를 정하고 있어요. 끝내면 남은 AI 순위는 <b>지금 칩이 많은 순서</b>로 정하고, <b>바로 새 게임</b>을 시작할 수 있어요.</div><div class="row"><button class="btn call" data-oa="leaveno">계속 보기</button><button class="btn raise" data-oa="endnow">게임 끝내기</button></div></div></div>`;
     if (O.emoOpen) return renderGame(v) + `<div class="ov" data-oa="emox"><div class="panel emop" role="dialog" aria-label="감정표현" onclick="event.stopPropagation()">
-      <div class="emot"><button data-oa="emot" data-t="e" aria-pressed="${O.emoTab !== 'l'}">😀 이모지</button><button data-oa="emot" data-t="l" aria-pressed="${O.emoTab === 'l'}">💬 말하기</button></div>
-      ${O.emoTab === 'l' ? `<div class="emol">${EMO_LINES.map((t) => `<button data-emo="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : `<div class="emog">${EMO_FACES.map((t) => `<button data-emo="${t}">${t}</button>`).join('')}</div>`}
-      <label class="tg" style="font-size:13px;margin-top:6px">상대 감정표현 끄기 <input type="checkbox" id="emomute" ${O.emoMute ? 'checked' : ''}></label></div></div>`;
+      <div class="emot"><button data-oa="emot" data-t="e" aria-pressed="${O.emoTab !== 'l' && O.emoTab !== 'c'}">😀 이모지</button><button data-oa="emot" data-t="l" aria-pressed="${O.emoTab === 'l'}">💬 말하기</button><button data-oa="emot" data-t="c" aria-pressed="${O.emoTab === 'c'}">✏️ 직접 쓰기</button></div>
+      ${O.emoTab === 'c' ? `<div class="chatlog">${(v.chat || []).map((c) => `<div class="cm ${c.seat === me() ? 'mine' : ''}">${c.seat === me() ? '' : `<small>${O.isHost ? '친구' : '방장'}</small>`}${esc(c.t)}</div>`).join('') || '<div class="note">아직 대화가 없어요</div>'}</div>
+        <form class="chatin" onsubmit="return false"><input id="chatin" maxlength="30" autocomplete="off" placeholder="30자까지 쓸 수 있어요" aria-label="채팅"><button type="submit" data-oa="chatsend">보내기</button></form>`
+      : O.emoTab === 'l' ? `<div class="emol">${EMO_LINES.map((t) => `<button data-emo="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : `<div class="emog">${EMO_FACES.map((t) => `<button data-emo="${t}">${t}</button>`).join('')}</div>`}
+      <label class="tg" style="font-size:13px;margin-top:6px">상대 감정표현·채팅 끄기 <input type="checkbox" id="emomute" ${O.emoMute ? 'checked' : ''}></label></div></div>`;
     return renderGame(v) + pauseBox(v) + (!O.leaveAsk ? '' : `<div class="ov" data-oa="leaveno"><div class="panel" role="dialog" aria-label="나가기 확인" onclick="event.stopPropagation()"><h2>게임을 나갈까요?</h2><div class="note" style="text-align:left;font-size:14px">나가 있는 동안 게임이 멈춰요. <b>5분 안에 돌아오지 않으면 탈락</b>해요. 시작 화면의 "온라인 게임으로 돌아가기"로 돌아올 수 있어요.</div><div class="row"><button class="btn call" data-oa="leaveno">계속하기</button><button class="btn raise" data-oa="leaveyes">나가기</button></div></div></div>`);
   }
   // ── 복기: 내 결정마다 AI 대전과 같은 채점(각자 휴대폰에서, 내 패만 앎) ──
@@ -4808,6 +4832,7 @@ const OL = (() => {
       else if (a === 'emo') { O.emoOpen = true; draw(); }
       else if (a === 'emox') { O.emoOpen = false; draw(); }
       else if (a === 'emot') { O.emoTab = b.dataset.t; draw(); }
+      else if (a === 'chatsend') { const inp = root.querySelector('#chatin'); const t = inp ? inp.value : ''; if (cleanChat(t)) { sendChat(t); inp.value = ''; inp.blur(); O.emoOpen = false; draw(); } }
       else if (a === 'fold') act({ type: 'fold' });
       else if (a === 'aioall') { if (L && L.canRaise) act({ type: 'raise', to: L.maxRaiseTo }); }
       else if (a === 'call') act({ type: L.canCheck ? 'check' : 'call' });
