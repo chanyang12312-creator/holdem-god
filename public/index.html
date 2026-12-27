@@ -209,6 +209,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .top:has(.xbtn){gap:6px;padding:10px 12px}.top:has(.xbtn)>div{min-width:0}.top:has(.xbtn)>div:nth-child(2){flex:1}.top:has(.xbtn) small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top.hasp{padding:10px 10px;gap:6px}.top.hasp>div{white-space:nowrap}.top.hasp>div:nth-of-type(1){flex:1;min-width:0}.top.hasp>div:nth-of-type(1) small{overflow:hidden;text-overflow:ellipsis}.top.hasp small{font-size:11px}.top.hasp b{font-size:14px}.xbtn.pz{padding:0 8px;display:inline-flex;align-items:center;gap:5px}.xbtn.pz i{width:9px;height:11px;border-left:3px solid #fff;border-right:3px solid #fff;box-sizing:border-box}
 .gqo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}.gqo .pill{white-space:nowrap;flex:0 0 auto;width:auto;min-width:0;padding-left:11px;padding-right:11px;font-size:14px}.gql{font-size:13px;color:var(--ink);background:rgba(0,0,0,.04);border-radius:10px;padding:6px 10px;line-height:1.5}
+.btoast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;z-index:80;background:#1d2330;color:#fff;border-radius:10px;padding:5px 10px;font-size:12px;line-height:1.35;box-shadow:0 3px 10px rgba(0,0,0,.25);animation:btoast 2.9s forwards;pointer-events:none}.btoast b{font-size:13px}.btoast small{display:block;font-size:10px;opacity:.75}@keyframes btoast{0%{transform:translateX(130%)}12%,82%{transform:translateX(0)}100%{transform:translateX(130%)}}
 .xbtn{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:0 10px;min-height:36px}
 .qk{display:flex;gap:6px}.qk .pill{min-height:36px;font-size:13px;font-weight:700}.qk .pill:disabled{opacity:.4}
 .cbts{display:flex;justify-content:space-between;gap:2px}.cbtn{border:0;background:none;padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;cursor:pointer}.cbtn:active{transform:scale(.92)}.cbtn:disabled{opacity:.35}.cbtn svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
@@ -219,7 +220,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-25T20:00";
+window.__APPV="2026-12-27T22:40";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2671,6 +2672,13 @@ const card = (c, cls = '') => LOOK.card === 'classic' ? `<div class="card cl ${c
 window.__card = (c, cls) => card(c, cls); // 시험용
 const back = (cls = '') => `<div class="card back ${cls}"></div>`;
 const n = (x) => x.toLocaleString('ko-KR');
+function blindToast(level, per) { // 블라인드가 오를 때 맨 위 오른쪽에서 작게 들어오는 알림(친구 자리를 가리지 않게 맨 위 막대 위)
+  const T = per === 6 ? G.FAST_BLINDS : G.DEFAULT_BLINDS, cur = G.blindsForLevel(level, T), nx = G.blindsForLevel(level + 1, T), last = nx.bb === cur.bb;
+  document.querySelectorAll('.btoast').forEach((e) => e.remove());
+  const el = document.createElement('div'); el.className = 'btoast'; el.setAttribute('role', 'status');
+  el.innerHTML = `⬆️ 블라인드 <b>${n(cur.sb)}/${n(cur.bb)}</b><small>${last ? '이제 더 안 올라요' : `다음 ${per}핸드 뒤 ${n(nx.sb)}/${n(nx.bb)}`}</small>`;
+  document.body.appendChild(el); setTimeout(() => el.remove(), 3000);
+}
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const potOf = (h) => h.players.reduce((a, p) => a + (p ? p.committed : 0), 0);
 const actText = (a, h, seat, st0) => { // st0: 온라인 복기처럼 S.st가 아닌 상태
@@ -2684,13 +2692,15 @@ const actText = (a, h, seat, st0) => { // st0: 온라인 복기처럼 S.st가 �
 
 function newGame() {
   S.st = G.createTournament(Array.from({ length: S.np }, (_, i) => ({ id: 'p' + i, name: nameOf(i) })), { startingStack: S.per === 6 ? 40000 : S.stack, blinds: S.per === 6 ? G.FAST_BLINDS : undefined });
-  S.mem = Array.from({ length: S.np }, () => AI.newMemory()); S.review = []; S.hist = []; S.chips = [S.stack]; S.screen = 'game'; S.result = null; S.raise = null; S.gid = Date.now(); S.gqs = { n: 0, ok: 0 };
+  S.mem = Array.from({ length: S.np }, () => AI.newMemory()); S.review = []; S.hist = []; S.chips = [S.stack]; S.screen = 'game'; S.result = null; S.raise = null; S.gid = Date.now(); S.gqs = { n: 0, ok: 0 }; S.lastLv = 0;
   nextHand();
 }
 function nextHand() {
   const st = S.st;
   S.review = []; S.result = null; S.raise = null; S.last = {}; S.eq = null; S.gq = null;
   G.startHand(st, { level: Math.floor(st.handNo / S.per) });
+  if (S.lastLv != null && st.hand.level > S.lastLv) blindToast(st.hand.level, S.per); // 이어하기 첫 판에는 안 띄움
+  S.lastLv = st.hand.level;
   S.cur = { no: st.handNo, mine: st.hand.players[ME].cards.slice(), line: [] };
   step();
 }
@@ -4549,6 +4559,7 @@ const OL = (() => {
   }
   function renderGame(v) {
     const h = v.hand, M = me(), L = v.legal;
+    if (O.lvGid !== O.gid) { O.lvGid = O.gid; O.lastLv = h.level; } else if (h.level > O.lastLv) { O.lastLv = h.level; blindToast(h.level, O.set.per); } // 블라인드 오름 알림
     if (O.gqGid !== O.gid) { O.gqGid = O.gid; O.gqs = { n: 0, ok: 0 }; }
     if (!h.over) O.gq = null;
     else if (O.set.gq && h.result && (!O.gq || O.gq.hand !== v.handNo)) { // 내가 폴드했거나 탈락해서 구경 중인 판
