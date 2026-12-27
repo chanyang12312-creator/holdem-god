@@ -210,6 +210,12 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .top.hasp{padding:10px 10px;gap:6px}.top.hasp>div{white-space:nowrap}.top.hasp>div:nth-of-type(1){flex:1;min-width:0}.top.hasp>div:nth-of-type(1) small{overflow:hidden;text-overflow:ellipsis}.top.hasp small{font-size:11px}.top.hasp b{font-size:14px}.xbtn.pz{padding:0 8px;display:inline-flex;align-items:center;gap:5px}.xbtn.pz i{width:9px;height:11px;border-left:3px solid #fff;border-right:3px solid #fff;box-sizing:border-box}
 .gqo{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}.gqo .pill{white-space:nowrap;flex:0 0 auto;width:auto;min-width:0;padding-left:11px;padding-right:11px;font-size:14px}.gql{font-size:13px;color:var(--ink);background:rgba(0,0,0,.04);border-radius:10px;padding:6px 10px;line-height:1.5}
 .btoast{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:10px;z-index:80;background:#1d2330;color:#fff;border-radius:10px;padding:5px 10px;font-size:12px;line-height:1.35;box-shadow:0 3px 10px rgba(0,0,0,.25);animation:btoast 2.9s forwards;pointer-events:none}.btoast b{font-size:13px}.btoast small{display:block;font-size:10px;opacity:.75}@keyframes btoast{0%{transform:translateX(130%)}12%,82%{transform:translateX(0)}100%{transform:translateX(130%)}}
+.sheet{position:relative}.emob{position:absolute;right:10px;top:40px;width:38px;height:38px;border-radius:50%;border:0;background:var(--coral);color:#fff;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:3;padding:0}
+.emop .emot{display:flex;gap:6px;margin-bottom:8px}.emop .emot button{flex:1;padding:8px 0;border-radius:10px;border:1.5px solid var(--line,#e3e6ea);background:#fff;font-size:14px}.emop .emot button[aria-pressed=true]{background:var(--coral);color:#fff;border-color:var(--coral)}
+.emog{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.emog button{font-size:26px;padding:6px 0;border-radius:10px;border:1.5px solid #e3e6ea;background:#fff}
+.emol{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}.emol button{font-size:14px;padding:9px 4px;border-radius:10px;border:1.5px solid #e3e6ea;background:#fff;color:var(--ink)}
+.emobub{position:fixed;transform:translate(-50%,-100%);z-index:90;background:#fff;color:#1d2330;border:2px solid var(--coral);border-radius:14px;padding:4px 11px;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.2);pointer-events:none;animation:emobub 2.5s forwards}
+@keyframes emobub{0%{transform:translate(-50%,-100%) scale(.3);opacity:0}12%{transform:translate(-50%,-100%) scale(1.1);opacity:1}20%,85%{transform:translate(-50%,-100%) scale(1);opacity:1}100%{transform:translate(-50%,-100%) scale(1);opacity:0}}
 .xbtn{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:0 10px;min-height:36px}
 .qk{display:flex;gap:6px}.qk .pill{min-height:36px;font-size:13px;font-weight:700}.qk .pill:disabled{opacity:.4}
 .cbts{display:flex;justify-content:space-between;gap:2px}.cbtn{border:0;background:none;padding:0;width:46px;height:46px;display:grid;place-items:center;border-radius:50%;cursor:pointer}.cbtn:active{transform:scale(.92)}.cbtn:disabled{opacity:.35}.cbtn svg{filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))}
@@ -220,7 +226,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-27T22:40";
+window.__APPV="2026-12-27T23:50";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2672,6 +2678,8 @@ const card = (c, cls = '') => LOOK.card === 'classic' ? `<div class="card cl ${c
 window.__card = (c, cls) => card(c, cls); // 시험용
 const back = (cls = '') => `<div class="card back ${cls}"></div>`;
 const n = (x) => x.toLocaleString('ko-KR');
+const EMO_FACES = ['👍', '😂', '😱', '😭', '😡', '🤔', '🔥', '😎', '🙏', '💸', '🐢', '⏱️'];
+const EMO_LINES = ['블러프지?', '나이스 콜!', '운 좋네 ㅋㅋ', '빨리 좀 해~', '올인 각이다', '이번엔 진짜야', '졌다... GG', '한 판 더?', '쫄았냐?', '와 그걸 맞히네', '그걸 콜해?', '잘 쳤다 👍'], EMO_ALL = [...EMO_FACES, ...EMO_LINES];
 function blindToast(level, per) { // 블라인드가 오를 때 맨 위 오른쪽에서 작게 들어오는 알림(친구 자리를 가리지 않게 맨 위 막대 위)
   const T = per === 6 ? G.FAST_BLINDS : G.DEFAULT_BLINDS, cur = G.blindsForLevel(level, T), nx = G.blindsForLevel(level + 1, T), last = nx.bb === cur.bb;
   document.querySelectorAll('.btoast').forEach((e) => e.remove());
@@ -4097,6 +4105,7 @@ const OL = (() => {
   const HOST = 0; let GUEST = 3, NP = 6;
   const setNP = (np) => { NP = np === 10 ? 10 : np === 2 ? 2 : 6; GUEST = NP === 10 ? 5 : NP === 2 ? 1 : 3; }; // 친구는 맞은편 자리(1:1은 AI 없음)
   const O = { phase: 'menu', err: '', code: '', isHost: false, set: { lv: 'god', stack: 15000, per: 10, time: 30, np: 6, eq: false, rk: true }, raise: null };
+  try { O.emoMute = !!localStorage.getItem('hg-emomute'); } catch (e) {}
   let net = null, unsub = [], key = null, myKeys = null, loopT = null, timerT = null;
 
   // ── 연결(실제: Claude db / 테스트: 가짜 db) ──
@@ -4185,6 +4194,7 @@ const OL = (() => {
   }
   async function onReq(r) {
     H.req = r; if (!r) return; lastRecv = Date.now();
+    if (r.emo && r.emo.id && r.emo.id !== H.emoGid && EMO_ALL.includes(r.emo.s)) { H.emoGid = r.emo.id; H.emo = { seat: GUEST, s: r.emo.s, id: r.emo.id }; if (H.room.phase === 'play') publish(); }
     if (r.pub && (H.room.guest !== r.uid || JSON.stringify(r.pub) !== H.gPub)) {
       await derive(r.pub); H.gPub = JSON.stringify(r.pub); H.encFor = -1;
       if (H.room.guest !== r.uid) { H.room.guest = r.uid; await ref(roomP()).update({ guest: r.uid }); }
@@ -4300,6 +4310,19 @@ const OL = (() => {
     st.seats[w].place = 1; rest.forEach((s, i) => { st.seats[s].place = i + 2; });
   }
   function aioRec(v) { const r = v.aio || { w: [0, 0], t: 0 }, mi = O.isHost ? 0 : 1; return `${r.w[mi]}승 ${r.w[1 - mi]}패${r.t ? ' ' + r.t + '무' : ''}`; }
+  function sendEmo(t) { // 감정표현 보내기(제한 없음): 내 화면엔 바로, 상대에겐 방장 화면 상태로
+    if (!EMO_ALL.includes(t)) return; const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    showEmo(me(), t);
+    if (O.isHost) { H.emo = { seat: HOST, s: t, id }; publish(); } else ref(reqP()).update({ emo: { s: t, id } }).catch(() => {});
+  }
+  function showEmo(seat, t) { // 보낸 사람 자리 위에 2.5초 말풍선
+    const el0 = seat === me() ? document.querySelector('.sheet') : NP === 2 ? document.querySelector('.seat.opp') : document.querySelector(`.mseat[data-seat="${seat}"]`);
+    if (!el0) return; const r = el0.getBoundingClientRect();
+    document.querySelectorAll(`.emobub[data-s="${seat}"]`).forEach((e) => e.remove());
+    const b = document.createElement('div'); b.className = 'emobub'; b.dataset.s = seat; b.textContent = t;
+    b.style.left = r.left + r.width / 2 + 'px'; b.style.top = Math.max(8, r.top - 6) + 'px';
+    document.body.appendChild(b); setTimeout(() => b.remove(), 2600);
+  }
   function gqDone(q) { if (!O.isHost) ref(reqP()).update({ gqDone: q.hand }).catch(() => {}); } // 친구가 다 맞혔다고 알림(방장은 자기 화면 상태로 앎)
   function gwOf(st) { const h = st && st.hand; if (!O.set.gq || !h || !h.over || !h.result || h.result.showdown || h.board.length < 3) return null; const w = h.result.pots[0].winners[0]; return h.players[w] ? { seat: w, cards: h.players[w].cards } : null; }
   function gqNeed(st, s) { // 이 사람이 이번 판에 맞힐 게 있는지(폴드했거나 탈락해서 구경 중)
@@ -4383,7 +4406,7 @@ const OL = (() => {
         v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid; v.kicked = st.kicked || [];
         v.aiCards = h && h.over ? h.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; // AI 패 보기용
         v.gw = gwOf(st); // 족보 맞히기: 폴드로 이긴 사람 패(판 끝난 뒤에만)
-        v.aio = st.aioRec || null;
+        v.aio = st.aioRec || null; v.emo = H.emo || null;
         v.snap = h && !h.over && h.toAct === GUEST ? AI.__sanitize(st, -1) : null; // 친구 휴대폰이 자기 결정 채점에 씀(패·덱 없음)
       }
       saveLive();
@@ -4497,7 +4520,7 @@ const OL = (() => {
   function viewNow() { // 내 눈에 보이는 상태
     if (O.isHost) {
       const st = H.st; if (!st) return null;
-      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st); v.aio = st.aioRec || null;
+      const v = G.publicView(st, HOST); v.aiCards = st.hand && st.hand.over ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st); v.aio = st.aioRec || null; v.emo = H.emo || null;
       v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.kicked = st.kicked || [];
       return v;
     }
@@ -4559,6 +4582,8 @@ const OL = (() => {
   }
   function renderGame(v) {
     const h = v.hand, M = me(), L = v.legal;
+    if (O.emoSeen === undefined) O.emoSeen = v.emo ? v.emo.id : null; // 처음 들어왔을 땐 예전 것 안 띄움
+    else if (v.emo && v.emo.id !== O.emoSeen) { O.emoSeen = v.emo.id; const e = v.emo; if (e.seat !== M && !O.emoMute) setTimeout(() => showEmo(e.seat, e.s), 0); }
     if (O.lvGid !== O.gid) { O.lvGid = O.gid; O.lastLv = h.level; } else if (h.level > O.lastLv) { O.lastLv = h.level; blindToast(h.level, O.set.per); } // 블라인드 오름 알림
     if (O.gqGid !== O.gid) { O.gqGid = O.gid; O.gqs = { n: 0, ok: 0 }; }
     if (!h.over) O.gq = null;
@@ -4582,7 +4607,7 @@ const OL = (() => {
       const cards = !p ? '' : gHide(i) ? (fold ? '' : '<div class="card back mini2"></div><div class="card back mini2"></div>') : gs && !p.cards ? gs.map((c) => card(c, 'mini2 peek')).join('') : pk ? pk.map((c) => card(c, 'mini2 peek')).join('') : fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
       const turn = !h.over && h.toAct === i;
       const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? tl(secs) : '생각 중…') : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
-      return `<div class="mseat ${NP === 10 ? 'ten' : ''} ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${NP === 10 ? pos10(k) : POS[k]}">
+      return `<div class="mseat ${NP === 10 ? 'ten' : ''} ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" data-seat="${i}" style="${NP === 10 ? pos10(k) : POS[k]}">
         <div class="mnm">${who(i)}${v.button === i ? ' <span class="dmini">D</span>' : ''}</div><div class="mstk">${out ? (v.places[i] ? v.places[i] + '등' : '탈락') : n(FX.stackShown(ro, h, i, sv.stack))}</div>
         <div class="mcards">${cards}</div>${gqA ? '' : FX.seatEq(ro, i, M)}<div class="bubble">${status}${p && p.bet && !h.over ? ' · ' + chipPile(p.bet, 6) + n(p.bet) : ''}</div></div>`;
     }).join('');
@@ -4622,7 +4647,7 @@ const OL = (() => {
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}${pauseNote(v)}<div class="note" style="font-size:11px">연결: ${net && net.live ? '서버 실시간' : ch ? '빠른 통로' + (O.isHost ? '' : ' (받은 ' + chGot + ')') : '저장소 직접 확인(1.5초마다)' + (chErr ? ' · ' + chErr : '')}${!O.isHost && Lat.last !== null ? ' · 내 행동 반영까지 ' + Lat.last.toFixed(1) + '초' : ''}</div>
       ${NP === 2 ? huTable(v, M, ro, roOn, bd, winSeats, secs, gHide, gShow) : `<div class="table multi ${NP === 10 ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div>${seats}${FX.bar(ro, M, who)}
         <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div></div></div>`}
-      <div class="sheet"><div class="me"><div class="cards"${mine ? ` data-hid="ol-${v.handNo}" data-hc="${mine.join(',')}"` : ''}>${mine ? mine.map((c) => card(c, 'big' + (winSeats.includes(M) ? ' win' : ''))).join('') : ''}</div>
+      <div class="sheet"><button class="emob" data-oa="emo" aria-label="감정표현">💬</button><div class="me"><div class="cards"${mine ? ` data-hid="ol-${v.handNo}" data-hc="${mine.join(',')}"` : ''}>${mine ? mine.map((c) => card(c, 'big' + (winSeats.includes(M) ? ' win' : ''))).join('') : ''}</div>
         <div class="info"><span class="nm">나 · 남은 칩${v.button === M ? ' · 버튼(D)' : ''}${h.players[M] && h.players[M].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[M].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, M, v.seats[M].stack))}${FX.seatEq(ro, M, M)}</span>
         ${mine && O.set.rk !== false ? `<span class="rank">시작 패 169개 중 ${HR.rank(mine).r}등</span>` : ''}<span style="font-size:14px">${mine ? `<button class="rkb" data-oa="rank">현재 족보: <b>${CATS[myCat(mine, bd)][0]}</b> ⓘ</button>` : ''}${L && !h.over ? (v.pause ? ' · <b>멈춤</b>' : ` · 남은 시간 <b>${tl(secs)}</b>`) : ''}</span></div>${O.raise && L ? rBar(L) : ''}</div>${eqLine(v, L)}${ctl}</div>${O.rankOpen ? rankPanel(mine ? myCat(mine, h.board) : -1) : ''}`;
   }
@@ -4690,6 +4715,10 @@ const OL = (() => {
     if (!v || !v.hand) return renderLobby();
     if ((O.isHost ? H.room.phase : Gs.room && Gs.room.phase) === 'end') return renderEnd(v);
     if (O.leaveAsk && v.seats[HOST].out && v.seats[GUEST].out) return renderGame(v) + `<div class="ov" data-oa="leaveno"><div class="panel" role="dialog" aria-label="게임 끝내기 확인" onclick="event.stopPropagation()"><h2>게임을 끝낼까요?</h2><div class="note" style="text-align:left;font-size:14px">두 사람 모두 탈락해서 지금은 AI끼리 순위를 정하고 있어요. 끝내면 남은 AI 순위는 <b>지금 칩이 많은 순서</b>로 정하고, <b>바로 새 게임</b>을 시작할 수 있어요.</div><div class="row"><button class="btn call" data-oa="leaveno">계속 보기</button><button class="btn raise" data-oa="endnow">게임 끝내기</button></div></div></div>`;
+    if (O.emoOpen) return renderGame(v) + `<div class="ov" data-oa="emox"><div class="panel emop" role="dialog" aria-label="감정표현" onclick="event.stopPropagation()">
+      <div class="emot"><button data-oa="emot" data-t="e" aria-pressed="${O.emoTab !== 'l'}">😀 이모지</button><button data-oa="emot" data-t="l" aria-pressed="${O.emoTab === 'l'}">💬 말하기</button></div>
+      ${O.emoTab === 'l' ? `<div class="emol">${EMO_LINES.map((t) => `<button data-emo="${esc(t)}">${esc(t)}</button>`).join('')}</div>` : `<div class="emog">${EMO_FACES.map((t) => `<button data-emo="${t}">${t}</button>`).join('')}</div>`}
+      <label class="tg" style="font-size:13px;margin-top:6px">상대 감정표현 끄기 <input type="checkbox" id="emomute" ${O.emoMute ? 'checked' : ''}></label></div></div>`;
     return renderGame(v) + pauseBox(v) + (!O.leaveAsk ? '' : `<div class="ov" data-oa="leaveno"><div class="panel" role="dialog" aria-label="나가기 확인" onclick="event.stopPropagation()"><h2>게임을 나갈까요?</h2><div class="note" style="text-align:left;font-size:14px">나가 있는 동안 게임이 멈춰요. <b>5분 안에 돌아오지 않으면 탈락</b>해요. 시작 화면의 "온라인 게임으로 돌아가기"로 돌아올 수 있어요.</div><div class="row"><button class="btn call" data-oa="leaveno">계속하기</button><button class="btn raise" data-oa="leaveyes">나가기</button></div></div></div>`);
   }
   // ── 복기: 내 결정마다 AI 대전과 같은 채점(각자 휴대폰에서, 내 패만 앎) ──
@@ -4748,6 +4777,8 @@ const OL = (() => {
     root.querySelectorAll('[data-ost]').forEach((b) => (b.onclick = () => { O.set.stack = +b.dataset.ost; draw(); }));
     root.querySelectorAll('[data-oper]').forEach((b) => (b.onclick = () => { O.set.per = +b.dataset.oper; if (O.set.per === 6) O.set.stack = 40000; draw(); }));
     root.querySelectorAll('[data-otm]').forEach((b) => (b.onclick = () => { O.set.time = +b.dataset.otm; draw(); }));
+    root.querySelectorAll('[data-emo]').forEach((b) => (b.onclick = () => { O.emoOpen = false; draw(); sendEmo(b.dataset.emo); }));
+    const emm = root.querySelector('#emomute'); if (emm) emm.onchange = () => { O.emoMute = emm.checked; try { localStorage.setItem('hg-emomute', O.emoMute ? '1' : ''); } catch (e) {} };
     root.querySelectorAll('[data-ogq]').forEach((b) => (b.onclick = () => { const q = O.gq; if (!q || q.i >= q.list.length) return; const x = q.list[q.i]; x.ans = +b.dataset.ogq; O.gqs.n++; if (x.ans === x.truth) O.gqs.ok++; q.i++; if (q.i >= q.list.length) gqDone(q); draw(); }));
     const oeq = root.querySelector('#oeqt'), ork = root.querySelector('#orkt');
     if (oeq) oeq.onchange = () => { O.set.eq = oeq.checked; };
@@ -4764,6 +4795,9 @@ const OL = (() => {
       else if (a === 'ready') setReady(true);
       else if (a === 'unready') setReady(false);
       else if (a === 'leave') { liveClear(); clearInterval(beatT); stopAll(); O.phase = 'menu'; O.code = ''; O.myReady = false; H.st = null; Gs.view = null; draw(); }
+      else if (a === 'emo') { O.emoOpen = true; draw(); }
+      else if (a === 'emox') { O.emoOpen = false; draw(); }
+      else if (a === 'emot') { O.emoTab = b.dataset.t; draw(); }
       else if (a === 'fold') act({ type: 'fold' });
       else if (a === 'aioall') { if (L && L.canRaise) act({ type: 'raise', to: L.maxRaiseTo }); }
       else if (a === 'call') act({ type: L.canCheck ? 'check' : 'call' });
