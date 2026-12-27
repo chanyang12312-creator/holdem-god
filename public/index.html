@@ -220,8 +220,10 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 .chatlog{background:#f6f7f8;border-radius:10px;padding:6px 8px;max-height:150px;overflow:auto;display:flex;flex-direction:column;gap:4px}
 .chatlog .cm{max-width:78%;padding:5px 9px;border-radius:12px;font-size:13px;line-height:1.35;background:#fff;border:1px solid #e3e6ea;align-self:flex-start;word-break:break-all}.chatlog .cm.mine{background:var(--coral);color:#fff;border-color:var(--coral);align-self:flex-end}.chatlog .cm small{display:block;font-size:10px;opacity:.6}
 .chatin{display:flex;gap:6px;margin-top:8px}.chatin input{flex:1;min-width:0;font-size:16px;border:1.5px solid #e3e6ea;border-radius:10px;padding:8px 10px}.chatin button{background:var(--coral);color:#fff;border:0;border-radius:10px;padding:0 14px;font-size:14px;font-weight:600}
-.chatband{position:fixed;z-index:90;box-sizing:border-box;text-align:center;padding:6px 12px;font-size:15px;background:rgba(255,255,255,.96);color:#1d2330;box-shadow:0 2px 8px rgba(0,0,0,.15);pointer-events:none;word-break:break-all;animation:chatband 4s forwards}.chatband.mine{background:rgba(194,58,90,.94);color:#fff}
-@keyframes chatband{0%{opacity:0;transform:translateY(8px)}10%,85%{opacity:1;transform:translateY(0)}100%{opacity:0}}
+.chatbub{position:fixed;z-index:90;max-width:170px;transform:translateX(-50%);background:#fff;color:#1d2330;border:2px solid var(--coral);border-radius:14px;padding:5px 11px;font-size:14px;line-height:1.35;text-align:center;word-break:break-all;box-shadow:0 3px 10px rgba(0,0,0,.18);pointer-events:none;animation:chatbub 4s forwards}
+.chatbub::before{content:'';position:absolute;left:calc(50% + var(--tx,0px));top:-8px;margin-left:-7px;border:7px solid transparent;border-bottom-color:var(--coral);border-top:0}
+.chatbub.mine{transform:translate(-50%,-100%);background:var(--coral);color:#fff}.chatbub.mine::before{top:auto;bottom:-8px;border:7px solid transparent;border-top-color:var(--coral);border-bottom:0}
+@keyframes chatbub{0%{opacity:0}8%,88%{opacity:1}100%{opacity:0}}
 .emobub{position:fixed;transform:translate(-50%,-100%);z-index:90;background:#fff;color:#1d2330;border:2px solid var(--coral);border-radius:14px;padding:4px 11px;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.2);pointer-events:none;animation:emobub 2.5s forwards}
 @keyframes emobub{0%{transform:translate(-50%,-100%) scale(.3);opacity:0}12%{transform:translate(-50%,-100%) scale(1.1);opacity:1}20%,85%{transform:translate(-50%,-100%) scale(1);opacity:1}100%{transform:translate(-50%,-100%) scale(1);opacity:0}}
 .xbtn{flex:none;border:0;border-radius:12px;background:rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:700;padding:0 10px;min-height:36px}
@@ -234,7 +236,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-28T02:30";
+window.__APPV="2026-12-28T02:40";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -4331,12 +4333,14 @@ const OL = (() => {
     O.chatSeen = [...(O.chatSeen || []), id]; showChat(me(), t);
     if (O.isHost) { H.chat = [...(H.chat || []), { seat: HOST, t, id }].slice(-10); publish(); } else ref(reqP()).update({ chat: { t, id } }).catch(() => {});
   }
-  function showChat(seat, t) { // 화면 가운데를 가로지르는 띠 4초
-    const tb = document.querySelector('.table') || document.querySelector('.app'), r = tb ? tb.getBoundingClientRect() : { top: 200, height: 0 }, ap = (document.querySelector('.app') || document.body).getBoundingClientRect();
-    document.querySelectorAll('.chatband').forEach((e) => e.remove());
-    const b = document.createElement('div'); b.className = 'chatband' + (seat === me() ? ' mine' : '');
-    const w = document.createElement('b'); w.textContent = seat === me() ? '나' : O.isHost ? '친구' : '방장'; b.appendChild(w); b.appendChild(document.createTextNode(' · ' + t));
-    b.style.top = r.top + r.height * 0.24 + 'px'; b.style.left = ap.left + 'px'; b.style.width = ap.width + 'px';
+  function showChat(seat, t) { // 보낸 사람 칸 바로 아래(내 것은 내 칸 위)에 꼬리 달린 말풍선 4초
+    const mine = seat === me(), el0 = mine ? document.querySelector('.sheet') : NP === 2 ? document.querySelector('.seat.opp') : document.querySelector(`.mseat[data-seat="${seat}"]`);
+    if (!el0) return; const r = el0.getBoundingClientRect(), vw = window.innerWidth;
+    document.querySelectorAll(`.chatbub[data-s="${seat}"]`).forEach((e) => e.remove());
+    const b = document.createElement('div'); b.className = 'chatbub' + (mine ? ' mine' : ''); b.dataset.s = seat; b.textContent = t;
+    const cx = r.left + r.width / 2, x = Math.min(Math.max(cx, 92), vw - 92);
+    b.style.left = x + 'px'; b.style.setProperty('--tx', cx - x + 'px');
+    if (mine) b.style.top = r.top - 10 + 'px'; else b.style.top = r.bottom + 9 + 'px';
     document.body.appendChild(b); setTimeout(() => b.remove(), 4100);
   }
   function sendEmo(t) { // 감정표현 보내기(제한 없음): 내 화면엔 바로, 상대에겐 방장 화면 상태로
