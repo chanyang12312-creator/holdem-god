@@ -236,7 +236,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-29T10:00";
+window.__APPV="2026-12-29T03:20";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2671,12 +2671,12 @@ const LV = { mid: ['중수', '기본기는 있지만 실수가 있어요'], pro:
 const ME = 0;
 const RANK6 = require('./rank6.json');
 // 시작 패가 전체 패 중 상위 몇 %인지(1:1은 1:1 승률 순, 6인은 6명 승률 순)
-const handTop = (c) => { const k = AI.classOf(c[0], c[1]); return Math.max(1, Math.round((S.np === 6 ? RANK6[k] : 1 - AI.CLASS_PCT[k]) * 100)); };
+const handTop = (c) => { const k = AI.classOf(c[0], c[1]); return Math.max(1, Math.round((S.np > 2 ? RANK6[k] : 1 - AI.CLASS_PCT[k]) * 100)); };
 const nameOf = (i) => (i === ME ? '나' : S.np === 2 ? 'AI' : 'AI ' + i);
 const liveOpps = (h) => h.players.map((p, i) => (p && !p.folded && i !== ME ? i : -1)).filter((i) => i >= 0);
 let S = { screen: 'start', level: 'god', showEq: false, stack: 15000, per: 10, np: 2 };
 if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; window.__step = () => step(); } // 테스트용
-try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if ([0, 15, 30, 60].includes(p.time)) S.time = p.time; if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if (typeof p.guess === 'boolean') S.guessOn = p.guess; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 6, 10, 20, 30].includes(p.per)) S.per = p.per === 5 ? 6 : p.per; if (S.per === 6) S.stack = 40000; if ([2, 6].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
+try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if ([0, 15, 30, 60].includes(p.time)) S.time = p.time; if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if (typeof p.guess === 'boolean') S.guessOn = p.guess; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 6, 10, 20, 30].includes(p.per)) S.per = p.per === 5 ? 6 : p.per; if (S.per === 6) S.stack = 40000; if ([2, 3, 4, 5, 6, 7, 8, 9, 10].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
 const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, guess: !!S.guessOn, stack: S.stack, per: S.per, np: S.np, time: S.time || 0, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
 
 const R = '23456789TJQKA', SU = ['♣', '♦', '♥', '♠'];
@@ -3017,13 +3017,14 @@ function render() {
   const winSeats = h.over && !roOn && !gqActive() ? h.result.pots.flatMap((p) => p.winners) : [];
   const BOT = 1, multi = S.np > 2;
   const ob = h.over || multi ? 0 : h.players[BOT].bet, mb = h.over || multi ? 0 : h.players[ME].bet;
-  const POS = [null, 'left:0;bottom:0', 'left:0;top:14%', 'left:50%;top:0;transform:translateX(-50%)', 'right:0;top:14%', 'right:0;bottom:0'];
+  const POS = S.np === 3 ? [null, 'left:0;top:14%', 'right:0;top:14%'] : S.np === 4 ? [null, 'left:0;top:14%', 'left:50%;top:0;transform:translateX(-50%)', 'right:0;top:14%'] : S.np === 5 ? [null, 'left:0;bottom:0', 'left:0;top:14%', 'right:0;top:14%', 'right:0;bottom:0'] : [null, 'left:0;bottom:0', 'left:0;top:14%', 'left:50%;top:0;transform:translateX(-50%)', 'right:0;top:14%', 'right:0;bottom:0'];
+  const bigT = S.np >= 7, posN = (k) => { const t = (k * 2 * Math.PI) / S.np; return `left:${(50 - 48 * Math.sin(t)).toFixed(1)}%;top:${(51 + 43 * Math.cos(t)).toFixed(1)}%`; }; // 7~10인(가운데 줄 자리는 바닥 카드를 안 가리게 더 바깥쪽): 둘레에 고르게
   const multiSeats = () => st.seats.map((sv, i) => {
     if (i === ME) return '';
     const k = (i - ME + S.np) % S.np, p = h.players[i], out = sv.out && !roOn, fold = p && p.folded; // 런아웃 중엔 탈락을 아직 안 보여 줌
     const shownI = h.over && h.result.showdown && h.result.hands.some((x) => x.seat === i) && !gqHide(i);
     const cards = !p ? '' : shownI || peek || gqShow(i) ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : '') + (shownI ? '' : ' peek'))).join('') : fold ? '' : back('mini2') + back('mini2');
-    return `<div class="mseat ${h.toAct === i && !h.over ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${POS[k]}">
+    return `<div class="mseat ${bigT ? 'ten' : ''} ${h.toAct === i && !h.over ? 'turn' : ''} ${out || fold ? 'dim' : ''}" style="${bigT ? posN(k) : POS[k]}">
       <div class="mnm">${nameOf(i)}${h.button === i ? ' <span class="dmini">D</span>' : ''}</div>
       <div class="mstk">${out ? '탈락' : n(FX.stackShown(ro, h, i, sv.stack))}</div>
       <div class="mcards">${cards}</div>${gqActive() ? '' : FX.seatEq(ro, i, ME)}
@@ -3037,7 +3038,7 @@ function render() {
     <div style="text-align:center"><small>${capped ? '마지막' : lvNo + 1 + '단계'} 블라인드</small><b>${n(h.sb)} / ${n(h.bb)}</b></div>
     <div style="text-align:right">${capped ? '<small>블라인드</small><b>더 안 오름</b>' : left === 1 && isLastHand(lvNo, st.handNo, S.per) ? '<small>다음 단계까지</small><b class="lasth">마지막 핸드</b>' : `<small>다음 단계까지</small><b>${left}핸드</b>`}</div></div>
   <div class="prog"><i style="width:${capped ? 100 : (inLv / S.per) * 100}%"></i></div>`}
-  <div class="table ${multi ? 'multi' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}">
+  <div class="table ${multi ? 'multi' : ''} ${bigT ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}">
     <div class="felt"></div><div class="logo">홀덤의 신</div>${FX.bar(ro, ME, nameOf)}
     ${multi ? multiSeats() : `<div class="seat opp ${h.toAct === BOT && !h.over ? 'turn' : ''}"><div class="ava">AI</div>
       <div><div class="nm">${S.screen === 'quiz' ? '' : LV[S.level][0] + ' '}AI</div><div class="stk">${n(FX.stackShown(ro, h, BOT, st.seats[BOT].stack))}</div>
@@ -3256,8 +3257,8 @@ function renderStart() {
   </div>`;
   else if (home === 'aiset') body = `<div class="setup">
     <div class="shead"><button class="mic" data-a="homeback" aria-label="뒤로">${micon('back')}</button><h2>${LV[S.level][0]} · 설정</h2></div>
-    <h2>인원</h2>
-    ${S.level === 'bluffer' ? seg('np', [[6, '6인 (AI 5명) · 블러퍼는 6인 전용']], 6) : seg('np', [[2, '1:1 (AI 1명)'], [6, '6인 (AI 5명)']], S.np)}
+    <h2>AI 수</h2>
+    ${S.level === 'bluffer' ? seg('np', [[6, '6인 (AI 5명) · 블러퍼는 6인 전용']], 6) : seg('np', [2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => [x, String(x - 1)]), S.np) + `<div class="desc">${S.np === 2 ? '1:1 (AI 1명)' : S.np + '인 (나 + AI ' + (S.np - 1) + '명)'}</div>`}
     <h2>시작 칩</h2>
     ${S.per === 6 ? seg('st', [[40000, '40,000 (빠른 핸드는 고정)']], 40000) : seg('st', [[15000, '15,000 보통'], [40000, '40,000 길게']], S.stack)}
     <h2>블라인드가 오르는 간격</h2>
@@ -4105,7 +4106,7 @@ const REC = (() => {
 function renderRecords() {
   const R = REC.R, LVN = (k) => (LV[k] ? LV[k][0] : k);
   const fmt = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-  const rows = (R.list || []).map((m) => `<button class="lv" data-rec="${esc(m.id)}" style="color:var(--ink)"><b>${fmt(m.t)} · ${m.mode === 'online' ? '온라인' : m.np === 2 ? '1:1' : '6인'} · ${esc(LVN(m.level))} AI</b>
+  const rows = (R.list || []).map((m) => `<button class="lv" data-rec="${esc(m.id)}" style="color:var(--ink)"><b>${fmt(m.t)} · ${m.mode === 'online' ? '온라인' : m.np === 2 ? '1:1' : (m.np || 6) + '인'} · ${esc(LVN(m.level))} AI</b>
     <span>${m.place ? (m.np === 2 && m.mode !== 'online' ? (m.place === 1 ? '승리' : '패배') : m.place + '등') : '진행 중에 멈춤'} · ${m.hands}핸드 · 칩 ${m.net >= 0 ? '+' : ''}${n(m.net)}</span></button>`).join('');
   return `<div class="hero"><h1>지난 기록</h1><p>최근 30게임 · ${typeof FB !== 'undefined' ? '내 구글 계정' : '내 Claude 계정'}에 저장돼요</p></div><div class="setup">
     ${R.err ? `<div class="note" style="color:var(--coral)">${esc(R.err)}</div>` : ''}
