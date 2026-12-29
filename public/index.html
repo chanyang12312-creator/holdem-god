@@ -164,6 +164,10 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 @keyframes hdim{0%,70%{opacity:.75}100%{opacity:1}}
 .hsp{position:fixed;border-radius:2px;pointer-events:none;z-index:61;animation:hfx 1.9s cubic-bezier(.2,.7,.4,1) forwards}
 .hsp.star{border-radius:0;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+.pcm .pch,.pcm .pcb{display:contents}.pcm:not(.pcheld) .pch,.pcm.pcheld .pcb{display:none!important}.pcm:not(.pcheld) .pco{display:none!important}.pcm:not(.pcheld) .rank.pco{display:inline!important;visibility:hidden}
+.pcm .sheet .me{position:relative}.pcm .sheet .me .info{padding-right:96px}
+.pcm .sheet .emob~.me .pcpk{top:auto;bottom:0;transform:none;right:12px}.pcm .sheet .me .rkb{white-space:normal;text-align:left} /* 온라인: 💬 버튼 왼쪽 */
+.pcpk{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;padding:6px 12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
 @keyframes hfx{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r)) scale(.4)}}
 .hray{position:fixed;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;pointer-events:none;z-index:59;animation:hspin 8s linear,hrayf 3.6s ease-out forwards}
 .hray1{background:repeating-conic-gradient(rgba(250,199,117,.55) 0 10deg,transparent 10deg 24deg)}.hray2{background:repeating-conic-gradient(rgba(250,199,117,.32) 0 10deg,transparent 10deg 24deg);animation:hspin 12s linear,hrayf 2.8s ease-out forwards}
@@ -236,7 +240,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-29T15:00";
+window.__APPV="2026-12-29T17:00";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2754,6 +2758,7 @@ function newGame() {
 }
 function nextHand() {
   const st = S.st;
+  if ((st.hand && !st.hand.over) || st.finished || st.seats[ME].out) return; // '다음 판'을 빨리 두 번 눌렀거나 이미 끝난 게임
   S.review = []; S.result = null; S.raise = null; S.last = {}; S.eq = null; S.gq = null;
   G.startHand(st, { level: Math.floor(st.handNo / S.per) });
   if (S.lastLv != null && st.hand.level > S.lastLv) blindToast(st.hand.level, S.per); // 이어하기 첫 판에는 안 띄움
@@ -3084,9 +3089,9 @@ function render() {
     ${S.raise && L && !multi ? raiseBar(L) : ''}
   </div>
   <div class="sheet">
-    <div class="me"><div class="cards"${S.screen === 'game' ? ` data-hid="${S.gid}-${st.handNo}" data-hc="${h.players[ME].cards.join(',')}"` : ''}>${h.players[ME].cards.map((c) => card(c, 'big' + (fresh ? ' new' : '') + (winSeats.includes(ME) && h.result.showdown ? ' win' : ''))).join('')}</div>
-      <div class="info"><span class="nm">나 · 남은 칩${aiTurnLeft() !== null ? ` · 남은 시간 <b id="tleft">${aiTurnLeft()}초</b>` : ''}${multi && h.button === ME ? ' · 버튼(D)' : ''}${multi && h.players[ME].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[ME].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, ME, st.seats[ME].stack))}${FX.seatEq(ro, ME, ME)}</span><span style="font-size:14px"><button class="rkb" data-a="rank">현재 족보: <b>${CATS[myCat(h.players[ME].cards, bd)][0]}</b> ⓘ</button>${S.last[ME] ? ' · 내 행동: ' + esc(S.last[ME]) : ''}</span>${S.showRank ? `<span class="rank">시작 패 169개 중 ${HR.rank(h.players[ME].cards).r}등</span>` : ''}</div>${S.raise && L && multi ? raiseBar(L, true) : ''}</div>
-    ${S.showEq && S.eq ? `<div class="eq">내 승률 <b>${Math.round(S.eq.e * 100)}%</b>${S.eq.need ? ` · 콜에 필요한 확률 <b>${Math.round(S.eq.need * 100)}%</b>` : ''}</div>` : ''}
+    <div class="me"><div class="cards"${S.screen === 'game' && !LOOK.pc ? ` data-hid="${S.gid}-${st.handNo}" data-hc="${h.players[ME].cards.join(',')}"` : ''}>${PCM.cards(h.players[ME].cards, 'big' + (fresh ? ' new' : '') + (winSeats.includes(ME) && h.result.showdown ? ' win' : ''))}</div>
+      <div class="info"><span class="nm">나 · 남은 칩${aiTurnLeft() !== null ? ` · 남은 시간 <b id="tleft">${aiTurnLeft()}초</b>` : ''}${multi && h.button === ME ? ' · 버튼(D)' : ''}${multi && h.players[ME].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[ME].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, ME, st.seats[ME].stack))}${FX.seatEq(ro, ME, ME)}</span><span style="font-size:14px"><button class="rkb" data-a="rank">현재 족보: <b>${PCM.txt(CATS[myCat(h.players[ME].cards, bd)][0])}</b> ⓘ</button>${S.last[ME] ? ' · 내 행동: ' + esc(S.last[ME]) : ''}</span>${S.showRank ? `<span class="rank pco">시작 패 169개 중 ${HR.rank(h.players[ME].cards).r}등</span>` : ''}</div>${PCM.btn()}${S.raise && L && multi ? raiseBar(L, true) : ''}</div>
+    ${S.showEq && S.eq ? `<div class="eq pco">내 승률 <b>${Math.round(S.eq.e * 100)}%</b>${S.eq.need ? ` · 콜에 필요한 확률 <b>${Math.round(S.eq.need * 100)}%</b>` : ''}</div>` : ''}
     ${S.screen === 'quiz' ? QZ.controls(L) : controls(L, h)}
   </div>`;
   $app.innerHTML = html;
@@ -3279,6 +3284,8 @@ function renderStart() {
     <h3 style="margin:0;font-size:14px;color:var(--sub)">카드</h3><div class="looks">${Object.entries(CARD_STYLES).map(([k, t]) => `<button data-cardst="${k}" aria-pressed="${LOOK.card === k}"><span class="swk">${k === 'classic' ? `<div class="card cl big"><i style="background-image:url(cards/KH.webp)"></i></div>` : `<div class="card big">K<span>♥&#xFE0E;</span></div>`}</span>${t}</button>`).join('')}</div>
     <h3 style="margin:0;font-size:14px;color:var(--sub)">칩 스킨</h3><div class="looks">${Object.entries(CHIP_SKINS).map(([k, s]) => `<button data-skin="${k}" aria-pressed="${LOOK.chip === k}"><span class="swc">${s.d.slice(2).reverse().map(([v, c1, c2, c3]) => chipSvg(v, c1, c2, 9, c3)).join('')}</span>${s.n}</button>`).join('')}</div>
     <div class="note">칩은 100 · 500 · 1K · 5K · 10K · 50K 여섯 가지예요. 고른 모양은 이 휴대폰에 저장돼요.</div>
+    <h3 style="margin:0;font-size:14px;color:var(--sub)">PC 모드 (PC방 옆자리용)</h3><label class="tg">내 패 가리기 <input type="checkbox" id="pcmt" ${LOOK.pc ? 'checked' : ''}></label>
+    <div class="note">켜면 내 패가 뒷면으로 보이고, 내 칸의 '내 패 보기' 버튼이나 스페이스바를 누르고 있는 동안만 보여요. 족보·승률 글씨도 같이 가려져요. AI 대전·온라인 둘 다 적용돼요.</div>
     <button class="btn raise" data-a="lookx">닫기</button></div></div>`;
   const home = S.home || 'menu';
   const sound = !S.soundOpen ? '' : `<div class="ov" data-a="soundx"><div class="panel" role="dialog" aria-label="소리" onclick="event.stopPropagation()"><h2>소리</h2>
@@ -3327,6 +3334,7 @@ function renderStart() {
   $app.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => { S.level = b.dataset.pick; if (S.level === 'bluffer') S.np = 6; save(); homeGo('aiset'); }));
   $app.querySelectorAll('[data-theme]').forEach((b) => (b.onclick = () => { LOOK.theme = b.dataset.theme; applyLook(); render(); }));
   $app.querySelectorAll('[data-cardst]').forEach((b) => (b.onclick = () => { LOOK.card = b.dataset.cardst; applyLook(); render(); }));
+  { const pc = $app.querySelector('#pcmt'); if (pc) pc.onchange = () => { LOOK.pc = pc.checked; applyLook(); render(); }; }
   $app.querySelectorAll('[data-skin]').forEach((b) => (b.onclick = () => { LOOK.chip = b.dataset.skin; CHIP_DEN = CHIP_SKINS[LOOK.chip].d; applyLook(); render(); }));
   bind();
 }
@@ -3891,8 +3899,22 @@ const CHIP_SKINS = {
 const THEMES = { base: '기본', neon: '네온', classic: '클래식', pastel: '파스텔', ocean: '오션' };
 const CARD_STYLES = { base: '기본', classic: '클래식' };
 const LOOK = { theme: 'base', chip: 'base', card: 'base' };
-try { const l = JSON.parse(localStorage.getItem('hg-look') || '{}'); if (THEMES[l.theme]) LOOK.theme = l.theme; if (CHIP_SKINS[l.chip]) LOOK.chip = l.chip; if (CARD_STYLES[l.card]) LOOK.card = l.card; } catch (e) {}
-function applyLook() { if (LOOK.card === 'classic' && !applyLook.pre) { applyLook.pre = 1; for (let c = 0; c < 52; c++) new Image().src = 'cards/' + clName(c) + '.webp'; } if (LOOK.theme === 'base') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = LOOK.theme; try { localStorage.setItem('hg-look', JSON.stringify(LOOK)); } catch (e) {} }
+try { const l = JSON.parse(localStorage.getItem('hg-look') || '{}'); if (THEMES[l.theme]) LOOK.theme = l.theme; if (CHIP_SKINS[l.chip]) LOOK.chip = l.chip; if (CARD_STYLES[l.card]) LOOK.card = l.card; LOOK.pc = !!l.pc; } catch (e) {}
+function applyLook() { if (LOOK.card === 'classic' && !applyLook.pre) { applyLook.pre = 1; for (let c = 0; c < 52; c++) new Image().src = 'cards/' + clName(c) + '.webp'; } if (LOOK.theme === 'base') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = LOOK.theme; document.documentElement.classList.toggle('pcm', !!LOOK.pc); try { localStorage.setItem('hg-look', JSON.stringify(LOOK)); } catch (e) {} }
+// PC 모드(PC방 옆자리용): 내 패는 뒷면, '내 패 보기' 버튼이나 스페이스바를 누르고 있는 동안만 보임(다시 그리지 않고 표시만 바꿔서 손 떼는 순간 바로 덮음)
+const PCM = {
+  hold(v) { document.documentElement.classList.toggle('pcheld', !!v); },
+  cards(cs, cls, onCls) { const f = cs.map((c) => card(c, cls)).join(''); return LOOK.pc ? `<span class="pch">${f}</span><span class="pcb">${'<div class="card big back"></div>'.repeat(cs.length)}</span>` : f; },
+  txt(t, hid = '가려짐') { return LOOK.pc ? `<span class="pch">${t}</span><span class="pcb">${hid}</span>` : t; },
+  btn() { return LOOK.pc ? '<button class="pill pcpk" data-pk="1" aria-label="누르고 있는 동안 내 패 보기"><span class="pch">🙈 가리기</span><span class="pcb">👁 내 패 보기</span></button>' : ''; },
+};
+document.addEventListener('pointerdown', (e) => { if (LOOK.pc && e.target.closest && e.target.closest('[data-pk]')) { e.preventDefault(); PCM.hold(true); } }, true);
+['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => PCM.hold(false), true));
+window.addEventListener('blur', () => PCM.hold(false)); document.addEventListener('visibilitychange', () => PCM.hold(false));
+document.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('[data-pk]')) e.preventDefault(); });
+const pcTyping = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA'); };
+window.addEventListener('keydown', (e) => { if (LOOK.pc && e.code === 'Space' && !pcTyping()) { e.preventDefault(); e.stopPropagation(); PCM.hold(true); } }, true);
+window.addEventListener('keyup', (e) => { if (e.code === 'Space' && LOOK.pc && !pcTyping()) { e.preventDefault(); e.stopPropagation(); PCM.hold(false); } }, true);
 applyLook();
 let CHIP_DEN = CHIP_SKINS[LOOK.chip].d;
 const chipFmt = (v) => (v >= 1000 ? v / 1000 + 'K' : v);
@@ -4822,9 +4844,9 @@ const OL = (() => {
       ${O.err ? `<div class="note" style="color:var(--coral)">${esc(O.err)}</div>` : ''}${pauseNote(v)}<div class="note" style="font-size:11px">연결: ${net && net.live ? '서버 실시간' : ch ? '빠른 통로' + (O.isHost ? '' : ' (받은 ' + chGot + ')') : '저장소 직접 확인(1.5초마다)' + (chErr ? ' · ' + chErr : '')}${!O.isHost && Lat.last !== null ? ' · 내 행동 반영까지 ' + Lat.last.toFixed(1) + '초' : ''}</div>
       ${NP === 2 ? huTable(v, M, ro, roOn, bd, winSeats, secs, gHide, gShow) : `<div class="table multi ${NP === 10 ? 'ten' : ''} ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div>${seats}${FX.bar(ro, M, who)}
         <div class="mid"><div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div><div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div></div></div>`}
-      <div class="sheet"><button class="emob" data-oa="emo" aria-label="감정표현">💬</button><div class="me"><div class="cards"${mine ? ` data-hid="ol-${v.handNo}" data-hc="${mine.join(',')}"` : ''}>${mine ? mine.map((c) => card(c, 'big' + (winSeats.includes(M) ? ' win' : ''))).join('') : ''}</div>
+      <div class="sheet"><button class="emob" data-oa="emo" aria-label="감정표현">💬</button><div class="me"><div class="cards"${mine && !LOOK.pc ? ` data-hid="ol-${v.handNo}" data-hc="${mine.join(',')}"` : ''}>${mine ? PCM.cards(mine, 'big' + (winSeats.includes(M) ? ' win' : '')) : ''}</div>
         <div class="info"><span class="nm">나 · 남은 칩${v.button === M ? ' · 버튼(D)' : ''}${h.players[M] && h.players[M].bet && !h.over ? ' · 이번 베팅 ' + n(h.players[M].bet) : ''}</span><span class="stk">${n(FX.stackShown(ro, h, M, v.seats[M].stack))}${FX.seatEq(ro, M, M)}</span>
-        ${mine && O.set.rk !== false ? `<span class="rank">시작 패 169개 중 ${HR.rank(mine).r}등</span>` : ''}<span style="font-size:14px">${mine ? `<button class="rkb" data-oa="rank">현재 족보: <b>${CATS[myCat(mine, bd)][0]}</b> ⓘ</button>` : ''}${L && !h.over ? (v.pause ? ' · <b>멈춤</b>' : ` · 남은 시간 <b>${tl(secs)}</b>`) : ''}</span></div>${O.raise && L ? rBar(L) : ''}</div>${eqLine(v, L)}${ctl}</div>${O.rankOpen ? rankPanel(mine ? myCat(mine, h.board) : -1) : ''}`;
+        ${mine && O.set.rk !== false ? `<span class="rank pco">시작 패 169개 중 ${HR.rank(mine).r}등</span>` : ''}<span style="font-size:14px">${mine ? `<button class="rkb" data-oa="rank">현재 족보: <b>${PCM.txt(CATS[myCat(mine, bd)][0])}</b> ⓘ</button>` : ''}${L && !h.over ? (v.pause ? ' · <b>멈춤</b>' : ` · 남은 시간 <b>${tl(secs)}</b>`) : ''}</span></div>${mine ? PCM.btn() : ''}${O.raise && L ? rBar(L) : ''}</div>${LOOK.pc ? `<span class="pch">${eqLine(v, L)}</span>` : eqLine(v, L)}${ctl}</div>${O.rankOpen ? rankPanel(mine && !LOOK.pc ? myCat(mine, h.board) : -1) : ''}`;
   }
   const isHumanSeat = (i) => FR() || i === HOST || i === GUEST;
   const tl = (sec) => (O.set.time || sec <= 60 ? `${sec}초` : '무제한');
