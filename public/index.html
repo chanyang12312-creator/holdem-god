@@ -185,6 +185,9 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .setup .desc{font-size:12px;color:var(--sub);margin-top:-2px}
 .setup .tg{font-size:14px}.setup .note{font-size:12px;word-break:keep-all}
 /* 화면이 낮으면(폰 브라우저 안) 아래 영역을 줄여서 버튼이 안 잘리게 */
+/* 컴퓨터(넓은 화면): 게임 화면만 가로로 넓은 테이블 + 크게. 메뉴는 폰 폭 그대로 */
+@media (min-width:900px){.wide .app{max-width:min(1100px,96vw)}.wide .sheet{zoom:1.15;max-width:620px;width:100%;margin-left:auto;margin-right:auto}.wide .table.multi .mseat{zoom:1.35}.wide .table.multi .mseat.ten{zoom:1.2}.wide .table .mid .pot{zoom:1.3}.wide .table .board .card,.wide .table.multi.ten .board .card{width:64px;height:90px;font-size:26px}.wide .table .board{gap:8px}.wide .table:not(.multi) .dbtn{right:calc(50% - 150px)!important;zoom:1.2}}
+@media (min-width:900px) and (min-height:850px){.wide .table:not(.multi) .seat.opp,.wide .table:not(.multi) .hole{zoom:1.3}}
 @media (max-height:700px){.sheet{padding:8px 14px 10px;gap:6px}.card.big{width:48px;height:67px;font-size:20px}.eq{padding:4px 10px;font-size:12px}.btn{min-height:44px}.table{margin:6px 14px}.me .info .stk{font-size:22px}}
 .mseat .bubble{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cpile{display:inline-flex;gap:1px;vertical-align:middle;margin-right:4px;align-items:flex-end}.cp{position:relative;display:inline-block}.cp>span{position:absolute;left:0;line-height:0}
 .tg2{display:flex;gap:18px}.tg2 .tg{flex:1}
@@ -240,7 +243,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-29T17:00";
+window.__APPV="2026-12-29T18:00";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -3037,6 +3040,7 @@ setInterval(() => {
   if (Date.now() >= AIT.dl) { const L = G.legalActions(S.st); S.raise = null; act(L.canCheck ? { type: 'check' } : { type: 'fold' }); }
 }, 250);
 function render() {
+  queueMicrotask(() => document.documentElement.classList.toggle('wide', !!$app.querySelector('.table'))); // 컴퓨터: 게임 화면만 넓게
   if (S.screen === 'start' || S.screen === 'records') SND.diff(null);
   if (S.screen === 'start') return renderStart();
   if (S.screen === 'online') { $app.innerHTML = OL.html(); OL.bind($app); HR.scan($app); return; }
