@@ -2,7 +2,7 @@
 name: train
 on:
   schedule:
-    - cron: '43 17 * * *' # 한국 시간 새벽 2시 43분
+    - cron: '43 */6 * * *' # 6시간마다(한국 시간 3:43·9:43·15:43·21:43), 한 번에 5시간 반
   workflow_dispatch:
     inputs:
       mins:
