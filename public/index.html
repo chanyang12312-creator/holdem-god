@@ -168,6 +168,11 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .pcm .sheet .me{position:relative}.pcm .sheet .me .info{padding-right:96px}
 .pcm .sheet .emob~.me .pcpk{top:auto;bottom:0;transform:none;right:12px}.pcm .sheet .me .rkb{white-space:normal;text-align:left} /* 온라인: 💬 버튼 왼쪽 */
 .pcpk{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:13px;padding:6px 12px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none}
+.tut{position:fixed;inset:0;z-index:9000}.tut.dim{background:rgba(15,20,30,.62)}.tuth{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(15,20,30,.62);outline:3px solid #ffd45a;pointer-events:none}
+.tutb{position:fixed;left:50%;transform:translateX(-50%);width:min(420px,calc(100vw - 32px));background:#fff;color:#1d2330;border-radius:18px;padding:14px 16px;box-shadow:0 8px 24px #0005}.tuthd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.tuthd b{font-size:16px}.tuthd small{margin-left:auto;font-size:12px;color:#999}
+.tutic{width:34px;height:34px;border-radius:50%;background:#c23a55;display:grid;place-items:center;font-size:18px}.tutx{font-size:14px;line-height:1.6;color:#333}.tutbt{display:flex;gap:8px;margin-top:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.tutbt button{font:inherit;font-size:13px;font-weight:700;padding:7px 14px;border-radius:99px;border:0;background:#eef0f3;color:#555}.tutbt .tmain{background:#c23a55;color:#fff}.tutbt .tbk{margin-right:auto;background:#fff;border:1.5px solid #d8dce2}.tutgo{font-size:12px;color:#c23a55;font-weight:700}
+.tutar{position:fixed;font-size:30px;pointer-events:none;animation:tutb 1s infinite}@keyframes tutb{50%{transform:translateY(8px)}}
 @keyframes hfx{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r)) scale(.4)}}
 .hray{position:fixed;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;pointer-events:none;z-index:59;animation:hspin 8s linear,hrayf 3.6s ease-out forwards}
 .hray1{background:repeating-conic-gradient(rgba(250,199,117,.55) 0 10deg,transparent 10deg 24deg)}.hray2{background:repeating-conic-gradient(rgba(250,199,117,.32) 0 10deg,transparent 10deg 24deg);animation:hspin 12s linear,hrayf 2.8s ease-out forwards}
@@ -243,7 +248,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-29T18:00";
+window.__APPV="2026-12-29T22:00";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -2680,6 +2685,79 @@ __m["./fbconfig.json"]=function(module,exports){module.exports={"apiKey":"AIzaSy
 };
 {
 const G = require('./game'), AI = require('./ai'), E = require('./evaluator'), SG = require('./simgrade');
+// ── 튜토리얼: 정해 둔 카드로 쉬운 AI와 1:1 한 판을 치면서 9단계로 배움(배울 곳만 밝게 + 말풍선, 이전·다음) ──
+const TUT = {
+  on: false, i: 0, snaps: [], auto: false, prev: null,
+  // 카드 번호 = 숫자×4 + 무늬(♣0 ♦1 ♥2 ♠3): 나 K♥ Q♠ · AI J♦ 8♣ · 바닥 K♣ 7♦ 2♠ / 9♥ / 4♣ → 내가 킹 원페어로 이김
+  cMe: [46, 43], cAi: [37, 24], flop: [44, 21, 3], turn: 30, river: 8,
+  S: [
+    { t: '홀덤의 신에 온 걸 환영해요!', b: '포커를 처음 해도 괜찮아요. <b>3분</b>이면 텍사스 홀덤 규칙을 배울 수 있어요. 쉬운 AI와 한 판을 직접 쳐 보면서 배워요.', btn: [['skip', '건너뛰기'], ['next', '시작하기']] },
+    { t: '내 카드 2장', sel: '.sheet .me .cards', b: '판마다 카드 <b>2장</b>을 받아요. 이 카드는 <b>나만</b> 볼 수 있어요. 상대 AI도 2장을 받았지만 뒷면만 보여요.' },
+    { t: '블라인드와 버튼(D)', sel: '.top', b: '카드를 받기 전에 두 사람이 의무로 칩을 내요. 이걸 <b>블라인드</b>라고 해요(지금 100 / 200, 위에 보여요). 블라인드는 몇 판마다 올라가요. 테이블의 <b>D</b>는 이번 판의 딜러 자리예요(지금은 내 쪽). 판마다 한 칸씩 옮겨가요.' },
+    { t: '내 차례예요', sel: '[data-a=call]', act: 'call', b: '<b>폴드</b>: 이번 판 포기 · <b>콜</b>: 앞사람만큼 맞춰 내기 · <b>레이즈</b>: 금액 올리기.<br>상대가 200을 냈고 나는 100을 냈어요. <b>콜</b>을 눌러서 100을 더 내고 따라가 볼게요.' },
+    { t: '바닥 카드 (모두 같이 써요)', sel: '.board', b: '가운데 카드는 <b>모두 같이 쓰는</b> 카드예요. 한 번에 다 깔리지 않고<br><b>플랍</b> 3장 → <b>턴</b> 1장 → <b>리버</b> 1장 순서로 깔려요. 깔릴 때마다 베팅을 한 바퀴 해요.' },
+    { t: '내 족보', sel: '.rkb', b: '내 카드 2장 + 바닥 카드 5장, 이 7장 중에서 <b>가장 좋은 5장</b>으로 겨뤄요. 지금 내 K와 바닥의 K가 짝이 돼서 <b>원 페어</b>예요. <b>ⓘ</b>를 누르면 족보 순위표가 나와요.', btn: [['rank', '족보 순위 보기'], ['next', '다음']] },
+    { t: '체크', sel: '[data-a=call]', act: 'check', b: '앞에서 아무도 베팅하지 않았으면 칩을 안 내고 넘길 수 있어요. 이게 <b>체크</b>예요. 눌러 보세요.' },
+    { t: '벳·레이즈 (금액 올리기)', sel: '[data-a=raise]', b: '좋은 패일 땐 금액을 올려요. 아무도 안 냈을 때 처음 내는 걸 <b>벳</b>, 남이 낸 걸 더 올리는 걸 <b>레이즈</b>라고 해요. 누르면 칩을 골라 금액을 정해요. 이번엔 남은 판을 체크로 넘겨서 결과를 볼게요.' },
+    { t: '쇼다운: 누가 이겼을까?', sel: '.table', b: '마지막까지 남은 사람끼리 패를 보여주고 <b>가장 좋은 5장</b>을 가진 사람이 팟(가운데 칩)을 모두 가져가요. 내 <b>킹 원 페어</b>가 AI의 J 하이카드를 이겼어요! 그 전에 모두 폴드하면 남은 한 사람이 가져가요.', btn: [['practice', '쉬운 AI와 연습 한 판'], ['home', '메인으로']] },
+  ],
+  seen() { try { localStorage.setItem('hg-tut', '1'); } catch (e) {} },
+  first() { try { return !localStorage.getItem('hg-tut') && !localStorage.getItem('hg-ai'); } catch (e) { return false; } },
+  open() { TUT.on = true; TUT.i = 0; TUT.snaps = []; TUT.auto = false; S.screen = 'start'; render(); },
+  begin() { // 정해 둔 카드로 1:1 한 판 시작(나 = 버튼·스몰 블라인드라서 먼저 '콜'할 차례)
+    TUT.prev = { level: S.level, np: S.np, time: S.time, per: S.per, stack: S.stack, guessOn: S.guessOn };
+    S.level = 'mid'; S.np = 2; S.time = 0; S.per = 10; S.stack = 15000; S.guessOn = false;
+    S.st = G.createTournament([0, 1].map((i) => ({ id: 'p' + i, name: nameOf(i) })), { startingStack: 15000 });
+    S.mem = [AI.newMemory(), AI.newMemory()]; S.review = []; S.hist = []; S.chips = [15000]; S.screen = 'game'; S.result = null; S.raise = null; S.gid = Date.now(); S.lastLv = null;
+    const st = S.st; st.button = 1 - ME; G.startHand(st, { level: 0 }); // 다음 자리로 옮겨서 내가 버튼
+    const h = st.hand, used = [...TUT.cMe, ...TUT.cAi, ...TUT.flop, TUT.turn, TUT.river], rest = [...Array(52).keys()].filter((c) => !used.includes(c));
+    h.players[ME].cards = TUT.cMe.slice(); h.players[1 - ME].cards = TUT.cAi.slice();
+    h.deck = [...rest.slice(3), TUT.river, rest[0], TUT.turn, rest[1], TUT.flop[2], TUT.flop[1], TUT.flop[0], rest[2]]; // 뒤에서부터 뽑음: 번→플랍3→번→턴→번→리버
+    S.review = []; S.last = {}; S.eq = null; S.gq = null; S.cur = { no: st.handNo, mine: TUT.cMe.slice(), line: [] };
+    step();
+  },
+  ai(st, s) { const h = st.hand, p = h.players[s]; return { action: { type: h.currentBet - p.bet > 0 ? 'call' : 'check' }, think: 500 }; }, // 튜토리얼 AI: 콜·체크만
+  snap() { TUT.snaps[TUT.i] = JSON.stringify({ st: S.st, last: S.last, cur: S.cur, review: S.review, hist: S.hist, chips: S.chips, result: S.result }); },
+  go(i) { // 단계로 이동(게임 장면은 그 단계에 들어올 때 모습 그대로)
+    TUT.i = i; TUT.auto = false;
+    if (i === 0) { TUT.endGame(); S.screen = 'start'; return render(); }
+    if (i === 1 && !TUT.snaps[1]) { TUT.begin(); return; }
+    if (TUT.snaps[i]) { const x = JSON.parse(TUT.snaps[i]); Object.assign(S, { st: x.st, last: x.last, cur: x.cur, review: x.review, hist: x.hist, chips: x.chips, result: x.result, raise: null, rankOpen: false, screen: 'game', gid: Date.now() }); S.tok = (S.tok || 0) + 1; if (S.st.hand.over) render(); else step(); }
+    else render();
+  },
+  btn(k) {
+    if (k === 'skip') { TUT.seen(); TUT.end(); }
+    else if (k === 'next') { if (TUT.i === 7) { TUT.auto = true; TUT.sync(); } else TUT.go(TUT.i + 1); }
+    else if (k === 'back') { if (TUT.i > 0) TUT.go(TUT.i - 1); }
+    else if (k === 'rank') { S.rankOpen = true; render(); }
+    else if (k === 'practice') { TUT.seen(); TUT.end(); S.level = 'mid'; S.np = 2; save(); newGame(); }
+    else if (k === 'home') { TUT.seen(); TUT.end(); }
+  },
+  endGame() { if (TUT.prev) { Object.assign(S, TUT.prev); TUT.prev = null; } S.gid = Date.now(); S.st = null; S.result = null; S.rankOpen = false; },
+  end() { TUT.on = false; TUT.snaps = []; TUT.auto = false; TUT.endGame(); S.screen = 'start'; render(); },
+  sync() { // 그려진 뒤: 기다리는 단계가 끝났는지 보고 다음 단계로
+    if (!TUT.on || S.screen !== 'game' || !S.st || !S.st.hand) return;
+    const h = S.st.hand, mine = !h.over && h.toAct === ME && !S.thinking;
+    if (!TUT.snaps[TUT.i] && TUT.i >= 1 && TUT.i <= 7 && mine) TUT.snap();
+    if (TUT.i === 3 && mine && h.board.length >= 3) TUT.go(4);
+    else if (TUT.i === 6 && mine && h.board.length >= 4) TUT.go(7);
+    else if (TUT.auto && mine) { TUT.auto = TUT.auto && 1; setTimeout(() => { if (TUT.on && TUT.auto && S.st.hand.toAct === ME && !S.st.hand.over) act({ type: 'check' }); }, 350); }
+    else if (TUT.auto && h.over && S.result) { TUT.auto = false; TUT.go(8); }
+  },
+  draw() {
+    let el = document.getElementById('tut'); if (!TUT.on || S.rankOpen || (S.screen !== 'start' && S.screen !== 'game')) { if (el) el.remove(); return; }
+    const d = TUT.S[TUT.i]; if (!el) { el = document.createElement('div'); el.id = 'tut'; document.body.appendChild(el); }
+    let r = null; if (d.sel) { const rs = d.sel.split('|').map((q) => document.querySelector(q)).filter(Boolean).map((e) => e.getBoundingClientRect()); if (rs.length) r = { l: Math.min(...rs.map((x) => x.left)) - 6, t: Math.min(...rs.map((x) => x.top)) - 6, r: Math.max(...rs.map((x) => x.right)) + 6, b: Math.max(...rs.map((x) => x.bottom)) + 6 }; }
+    const vh = innerHeight, below = !r || r.t < vh * 0.5, pos = !r ? 'top:28vh' : below ? `top:${Math.min(r.b + 14, vh - 220)}px` : `bottom:${vh - r.t + 14}px`;
+    const waiting = d.act || (TUT.auto && TUT.i === 7), btns = d.btn || (waiting ? [] : [['next', '다음']]);
+    el.className = 'tut' + (r ? '' : ' dim');
+    el.innerHTML = `${r ? `<div class="tuth" style="left:${r.l}px;top:${r.t}px;width:${r.r - r.l}px;height:${r.b - r.t}px"></div>` : ''}<div class="tutb" style="${pos}"><div class="tuthd"><span class="tutic">🃏</span><b>${d.t}</b><small>${TUT.i + 1} / ${TUT.S.length}</small></div><div class="tutx">${d.b}</div>
+      <div class="tutbt">${TUT.i > 0 ? '<button data-tb="back" class="tbk">← 이전</button>' : ''}${d.act ? `<span class="tutgo">↓ ${d.act === 'call' ? '콜' : '체크'}을 눌러 보세요</span>` : ''}${TUT.auto && TUT.i === 7 ? '<span class="tutgo">진행 중…</span>' : ''}${btns.map(([k, t], j) => `<button data-tb="${k}" class="${j === btns.length - 1 ? 'tmain' : ''}">${t}</button>`).join('')}</div></div>
+      ${d.act && r ? `<div class="tutar" style="left:${(r.l + r.r) / 2 - 15}px;top:${r.t - 40}px">👇</div>` : ''}`;
+    el.querySelectorAll('[data-tb]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); TUT.btn(b.dataset.tb); }));
+    el.onclick = (e) => { if (!d.act || !r || e.target.closest('.tutb')) return; if (e.clientX >= r.l && e.clientX <= r.r && e.clientY >= r.t && e.clientY <= r.b) { const t = document.querySelector(d.sel); if (t && !t.disabled) t.click(); } }; // 눌러 보기 단계: 밝힌 버튼만 눌림
+  },
+};
 // AI가 기억하는 내 버릇: 자가 학습·초고수, AI 대전·온라인 공통, 이 폰에 저장(오래된 건 400핸드 무게로 줄여서 새 버릇이 반영되게)
 const HABIT = {
   on: (lv) => lv === 'god' || lv === 'self',
@@ -2715,7 +2793,7 @@ const handTop = (c) => { const k = AI.classOf(c[0], c[1]); return Math.max(1, Ma
 const nameOf = (i) => (i === ME ? '나' : S.np === 2 ? 'AI' : 'AI ' + i);
 const liveOpps = (h) => h.players.map((p, i) => (p && !p.folded && i !== ME ? i : -1)).filter((i) => i >= 0);
 let S = { screen: 'start', level: 'god', showEq: false, stack: 15000, per: 10, np: 2 };
-if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; window.__step = () => step(); window.__AI = () => AI; } // 테스트용
+if (window.__mockNet) { window.__S = () => S; window.__OL = () => OL; window.__step = () => step(); window.__AI = () => AI; window.__TUT = () => TUT; } // 테스트용
 try { const p = JSON.parse(localStorage.getItem('hg-ai') || '{}'); if ([0, 15, 30, 60].includes(p.time)) S.time = p.time; if (LV[p.level]) S.level = p.level; if (typeof p.showEq2 === 'boolean') S.showEq = p.showEq2; if (typeof p.showRank === 'boolean') S.showRank = p.showRank; if (typeof p.guess === 'boolean') S.guessOn = p.guess; if ([15000, 40000].includes(p.stack)) S.stack = p.stack; if ([5, 6, 10, 20, 30].includes(p.per)) S.per = p.per === 5 ? 6 : p.per; if (S.per === 6) S.stack = 40000; if ([2, 3, 4, 5, 6, 7, 8, 9, 10].includes(p.np)) S.np = p.np; if (S.level === 'bluffer' && S.np !== 6) S.level = 'god'; if (typeof p.sound === 'boolean') S.sound = p.sound; if (typeof p.music === 'boolean') S.music = p.music; } catch (e) {}
 const save = () => { try { localStorage.setItem('hg-ai', JSON.stringify({ level: S.level, showEq2: S.showEq, showRank: !!S.showRank, guess: !!S.guessOn, stack: S.stack, per: S.per, np: S.np, time: S.time || 0, sound: S.sound !== false, music: S.music !== false })); } catch (e) {} };
 
@@ -2778,7 +2856,7 @@ function step() {
     S.thinking = s; render();
     setTimeout(() => {
       if (S.gid !== g) return;
-      const t0 = Date.now(), d = AI.decide(S.st, s, S.level, S.mem[s]);
+      const t0 = Date.now(), d = TUT.on ? TUT.ai(S.st, s) : AI.decide(S.st, s, S.level, S.mem[s]);
       const wait = d.think * (S.np > 2 ? 0.35 : 1); // 여러 명이면 AI 생각 시간을 줄여 진행을 빠르게
       setTimeout(() => { if (S.gid !== g) return; S.thinking = false; S.last[s] = actText(d.action, S.st.hand, s); S.cur.line.push({ who: nameOf(s), street: S.st.hand.street, text: S.last[s] }); G.applyAction(S.st, s, d.action); step(); }, Math.max(0, wait - (Date.now() - t0)));
     }, 30);
@@ -2969,7 +3047,7 @@ function aiResave() {
   if (!S.hist || !S.gid) return;
   for (const Hd of S.hist) if (Hd.dec && Hd.dec.length) Hd.sum = summary(Hd.dec);
   const st = S.st; if (!st) return;
-  REC.save({ id: S.gid, t: S.gid, mode: 'ai', np: S.np, level: S.level, hands: S.hist.length, place: st.seats[ME].place || 0, net: st.seats[ME].stack - S.stack, stack: S.stack }, S.hist, S.chips);
+  if (!TUT.on) REC.save({ id: S.gid, t: S.gid, mode: 'ai', np: S.np, level: S.level, hands: S.hist.length, place: st.seats[ME].place || 0, net: st.seats[ME].stack - S.stack, stack: S.stack }, S.hist, S.chips);
   if (S.screen === 'review' || S.screen === 'analysis' || S.screen === 'end') render();
 }
 function sameAct(a, b) {
@@ -3017,7 +3095,7 @@ function finishHand() {
   S.cur.others = others;
   S.cur = { ...S.cur, ai, board: h.board.slice(), msg, net, dec: S.review, sum: summary(S.review) };
   S.hist.unshift(S.cur); S.view = 0; S.chips.push(st.seats[ME].stack);
-  REC.save({ id: S.gid, t: S.gid, mode: 'ai', np: S.np, level: S.level, hands: S.hist.length, place: st.seats[ME].place || 0, net: st.seats[ME].stack - S.stack, stack: S.stack }, S.hist, S.chips);
+  if (!TUT.on) REC.save({ id: S.gid, t: S.gid, mode: 'ai', np: S.np, level: S.level, hands: S.hist.length, place: st.seats[ME].place || 0, net: st.seats[ME].stack - S.stack, stack: S.stack }, S.hist, S.chips);
   if (st.finished || st.seats[ME].out) { S.screen = 'end'; }
   render();
 }
@@ -3040,7 +3118,8 @@ setInterval(() => {
   if (Date.now() >= AIT.dl) { const L = G.legalActions(S.st); S.raise = null; act(L.canCheck ? { type: 'check' } : { type: 'fold' }); }
 }, 250);
 function render() {
-  queueMicrotask(() => document.documentElement.classList.toggle('wide', !!$app.querySelector('.table'))); // 컴퓨터: 게임 화면만 넓게
+  queueMicrotask(() => { document.documentElement.classList.toggle('wide', !!$app.querySelector('.table')); TUT.draw(); TUT.sync(); }); // 컴퓨터: 게임 화면만 넓게 / 튜토리얼
+  if (S.screen === 'start' && !TUT.on && !TUT.asked && TUT.first()) { TUT.asked = true; TUT.on = true; TUT.i = 0; } // 처음 온 사람: 한 번 물어봄
   if (S.screen === 'start' || S.screen === 'records') SND.diff(null);
   if (S.screen === 'start') return renderStart();
   if (S.screen === 'online') { $app.innerHTML = OL.html(); OL.bind($app); HR.scan($app); return; }
@@ -3112,7 +3191,7 @@ function render() {
   if (S.screen === 'game' || S.screen === 'end') { // 올인 글자 · 1:1 VS
     FX.allin(S.gid + '-' + st.handNo, new Set(h.players.map((q, i) => (q && !q.folded && st.seats[i].stack === 0 && (!h.over || q.allIn) ? i : -1)).filter((i) => i >= 0)), nameOf, ME);
     const alive = st.seats.map((x, i) => (x.out ? -1 : i)).filter((i) => i >= 0);
-    if (!h.over && alive.length === 2 && (S.np === 2 || st.handNo > 1)) { const o = alive.find((i) => i !== ME); if (alive.includes(ME)) FX.vs(S.gid, { name: '나', stack: st.seats[ME].stack }, { name: nameOf(o), stack: st.seats[o].stack }); }
+    if (!TUT.on && !h.over && alive.length === 2 && (S.np === 2 || st.handNo > 1)) { const o = alive.find((i) => i !== ME); if (alive.includes(ME)) FX.vs(S.gid, { name: '나', stack: st.seats[ME].stack }, { name: nameOf(o), stack: st.seats[o].stack }); }
   }
 }
 // 레이즈: 테이블 오른쪽 반투명 세로 막대(100단위, 맨 위 = 올인)
@@ -3226,6 +3305,7 @@ function bind() {
     else if (a === 'sound') { S.soundOpen = true; render(); }
     else if (a === 'soundx') { S.soundOpen = false; render(); }
     else if (a === 'homeai') homeGo('ai');
+    else if (a === 'tut') TUT.open();
     else if (a === 'homeprac') homeGo('prac');
     else if (a === 'homeback') homeBack();
     else if (a === 'habitclr') { if (HABIT.ask) { HABIT.clear(); HABIT.ask = false; } else HABIT.ask = true; render(); }
@@ -3331,6 +3411,7 @@ function renderStart() {
     ${row('online', 'online', '#2a6fb0', '온라인')}
     ${row('homeprac', 'prac', '#1d8a5b', '연습')}
     ${row('records', 'rec', '#5e5e5e', '지난 기록')}
+    ${row('tut', 'rules', '#d08a1e', '튜토리얼 (처음이라면)')}
   </div>`;
   $app.innerHTML = `<div class="mtop"><button class="mic" data-a="look" aria-label="꾸미기">${micon('look')}</button><div><button class="mic" data-a="rules" aria-label="규칙">${micon('rules')}</button><button class="mic" data-a="sound" aria-label="소리">${micon('sound')}</button></div></div>
   <div class="hero"><div class="hlogo"><svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C9 6 4 9 4 13a4 4 0 0 0 7 2.6V17l-2 5h6l-2-5v-1.4A4 4 0 0 0 20 13c0-4-5-7-8-11z" fill="var(--coral)"/></svg></div><h1>홀덤의 신</h1><p>AI와 텍사스 홀덤 대결</p><div class="hchips"${home === 'menu' ? ' style="display:none"' : ''}>${deco}</div></div>
@@ -3623,6 +3704,7 @@ const QZ = (() => {
   const mGet = () => { try { return JSON.parse(localStorage.getItem(MK) || '[]'); } catch (e) { return []; } };
   const mPut = (L) => { for (let k = Math.min(L.length, MMAX); k >= 0; k -= 20) { try { localStorage.setItem(MK, JSON.stringify(L.slice(0, k))); return; } catch (e) {} } };
   function saveMistake(d) {
+    if (TUT.on) return; // 튜토리얼 판은 저장 안 함
     try {
       if (!d || !d.grade || d.grade.cat < 3 || !d.snap || !d.grade.opts) return;
       const st = d.snap.st, h = st.hand, canCheck = h.currentBet - h.players[0].bet <= 0;
