@@ -173,6 +173,7 @@ button{font:inherit;cursor:pointer;color:var(--ink)}button:focus-visible{outline
 .tutic{width:34px;height:34px;border-radius:50%;background:#c23a55;display:grid;place-items:center;font-size:18px}.tutx{font-size:14px;line-height:1.6;color:#333}.tutbt{display:flex;gap:8px;margin-top:10px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .tutbt button{font:inherit;font-size:13px;font-weight:700;padding:7px 14px;border-radius:99px;border:0;background:#eef0f3;color:#555}.tutbt .tmain{background:#c23a55;color:#fff}.tutbt .tbk{margin-right:auto;background:#fff;border:1.5px solid #d8dce2}.tutgo{font-size:12px;color:#c23a55;font-weight:700}
 .tutar{position:fixed;font-size:30px;pointer-events:none;animation:tutb 1s infinite}@keyframes tutb{50%{transform:translateY(8px)}}
+.scask{background:var(--card,#fff);border:2px solid #ffd45a;border-radius:14px;padding:8px 10px;margin:4px 0;text-align:center}.scask .row{justify-content:center;margin-top:6px}.scbar{height:4px;background:#eee;border-radius:2px;margin-top:6px;overflow:hidden}.scbar i{display:block;height:100%;background:#d6a63a;animation:scbar linear forwards}@keyframes scbar{from{width:100%}to{width:0}}.card.scv{outline:2px solid #ffd45a}
 @keyframes hfx{0%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) rotate(var(--r)) scale(.4)}}
 .hray{position:fixed;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;pointer-events:none;z-index:59;animation:hspin 8s linear,hrayf 3.6s ease-out forwards}
 .hray1{background:repeating-conic-gradient(rgba(250,199,117,.55) 0 10deg,transparent 10deg 24deg)}.hray2{background:repeating-conic-gradient(rgba(250,199,117,.32) 0 10deg,transparent 10deg 24deg);animation:hspin 12s linear,hrayf 2.8s ease-out forwards}
@@ -248,7 +249,7 @@ body{background:var(--page,var(--bg))}html[data-theme=pastel] body{font-family:'
 </style>
 <div class="app" id="app"></div>
 <script>
-window.__APPV="2026-12-29T22:00";
+window.__APPV="2026-12-30T02:00";
 const __m={},__c={};function require(n){if(__c[n])return __c[n].exports;const m=__c[n]={exports:{}};__m[n](m,m.exports);return m.exports;}
 __m["./evaluator"]=function(module,exports){// 족보 판정: 카드 c(0~51) → rank = c >> 2 (0=2 … 12=A), suit = c & 3
 // evaluate(cards): 5~7장 중 최고 5장의 점수(클수록 강함)
@@ -4374,6 +4375,7 @@ const OL = (() => {
     updatePause();
     if ((H.room.phase === 'lobby' || H.room.phase === 'end') && H.room.readyG !== !!r.ready) { H.room.readyG = !!r.ready; await ref(roomP()).update({ readyG: H.room.readyG }); maybeStart(); }
     if (H.room.phase === 'play' && r.act && r.act.seq === H.seq && r.act.seq !== H.gSeq) { H.gSeq = r.act.seq; humanAct(GUEST, r.act.a); }
+    if (H.room.phase === 'play' && r.show) scDecide(GUEST, !!r.show.y, r.show.h);
     if (H.room.phase === 'play' && H.st && r.endnow && r.endnow === H.st.gid) endNow(); // 친구가 '게임 끝내기'
     if (H.room.phase === 'play' && H.st && r.rebuy && r.rebuy.g === H.st.gid && r.rebuy.n > rbUsed(GUEST)) rebuy(GUEST); // 이번 게임 요청만
     draw();
@@ -4403,6 +4405,7 @@ const OL = (() => {
       if (r.chat && r.chat.id && r.chat.id !== H.chatG[sl]) { H.chatG[sl] = r.chat.id; const t = cleanChat(r.chat.t); if (t) { H.chat = [...(H.chat || []), { seat, t, id: r.chat.id }].slice(-10); publish(); } }
       if (r.emo && r.emo.id && r.emo.id !== H.emoG[sl] && EMO_ALL.includes(r.emo.s)) { H.emoG[sl] = r.emo.id; H.emo = { seat, s: r.emo.s, id: r.emo.id }; publish(); }
       if (r.act && r.act.seq === H.seq && r.act.seq !== H.gSeq) { H.gSeq = r.act.seq; humanAct(seat, r.act.a); }
+      if (r.show) scDecide(seat, !!r.show.y, r.show.h);
       if (r.rebuy && r.rebuy.g === st.gid && r.rebuy.n > rbUsed(seat)) rebuy(seat);
     }
     draw();
@@ -4473,7 +4476,7 @@ const OL = (() => {
         const rd = FX.dur(h); if (rd) { H.endAt = Date.now() + rd + 1500; H.deadline = 0; publish(); return; } // 올인 런아웃 연출이 끝난 뒤 게임 끝
         endGame(); return;
       }
-      H.nextAt = Date.now() + (window.__fastAI ? 300 : 5000) + FX.dur(h); H.overAt = Date.now(); H.deadline = 0; publish(); return;
+      H.nextAt = Date.now() + (window.__fastAI ? 300 : 5000) + FX.dur(h); H.overAt = Date.now(); H.deadline = 0; scStart(st); publish(); return;
     }
     H.seq++;
     const s = h.toAct;
@@ -4574,6 +4577,29 @@ const OL = (() => {
     const p = h.players[s]; if (p ? !p.folded : !st.seats[s].out) return false;
     return r.showdown ? r.hands.some((x) => x.seat !== s) : h.board.length >= 3 && r.pots[0].winners[0] !== s;
   }
+  // 패 공개 모드: 핸드가 끝나면 3초 동안 '내 패 보여 줄까요?'(쇼다운에서 이미 보인 패 빼고). AI도 가끔 보여 줌
+  const SC_MS = 3000;
+  const scShownAt = (st) => new Set(st.hand.result && st.hand.result.showdown ? st.hand.result.hands.map((x) => x.seat) : []);
+  function scStart(st) {
+    H.sc = O.set.sc ? { hand: st.handNo, shown: {}, dec: {} } : null; if (!H.sc) return;
+    const h = st.hand, open = scShownAt(st), r = h.result, won = new Set((r ? r.pots : []).flatMap((x) => x.winners));
+    h.players.forEach((p, i) => {
+      if (!p || isHuman(i) || open.has(i)) return;
+      let pr = p.folded ? 0.05 : 0.1; // 그냥 가끔
+      if (!p.folded && won.has(i) && !r.showdown) { const weak = h.board.length >= 3 ? E.category(E.evaluate([...p.cards, ...h.board])) <= 1 : true; pr = weak ? 0.35 : 0.12; } // 블러프로 이기면 자랑하듯
+      if (Math.random() < pr) H.sc.shown[i] = p.cards.slice();
+    });
+  }
+  function scDecide(seat, yes, hand) { // 사람이 보여 주기/안 보여 주기 고름
+    const st = H.st; if (!H.sc || !st || hand !== st.handNo || H.sc.hand !== hand || H.sc.dec[seat] || !st.hand.over) return;
+    if (Date.now() - (H.overAt || 0) > SC_MS + 1500) return; // 시간 지난 뒤엔 무시
+    const p = st.hand.players[seat]; if (!p || scShownAt(st).has(seat)) return;
+    H.sc.dec[seat] = 1; if (yes) H.sc.shown[seat] = p.cards.slice(); publish(); draw();
+  }
+  function scWait() { // 3초 안에 다 고르면 바로, 아니면 3초까지 다음 판 기다림
+    const st = H.st; if (!O.set.sc || !H.sc || !st || H.sc.hand !== st.handNo || Date.now() - (H.overAt || 0) > SC_MS) return false;
+    const open = scShownAt(st); return humanSeats().some((s) => st.hand.players[s] && !open.has(s) && !H.sc.dec[s] && !H.gone[s]);
+  }
   function gqWait() { // 맞히는 중이면 다음 판을 최대 30초 기다림
     const st = H.st; if (!O.set.gq || !st || Date.now() - (H.overAt || 0) > 30000) return false;
     const hostPend = gqNeed(st, HOST) && !(O.gq && O.gq.hand === st.handNo && O.gq.i >= O.gq.list.length);
@@ -4593,7 +4619,7 @@ const OL = (() => {
     if (H.rbWaitUntil) { if (Date.now() >= H.rbWaitUntil) endGame(); else draw(); return; }
     updatePause(); if (H.pause) return;
     const h = st.hand;
-    if (h.over) { if (st.finished) { if (!H.endAt || Date.now() >= H.endAt) { H.endAt = 0; endGame(); } return; } if (H.nextAt && Date.now() >= H.nextAt) { if (gqWait()) return; H.nextAt = 0; newHand(); } return; }
+    if (h.over) { if (st.finished) { if (!H.endAt || Date.now() >= H.endAt) { H.endAt = 0; endGame(); } return; } if (H.nextAt && Date.now() >= H.nextAt) { if (gqWait() || scWait()) return; H.nextAt = 0; newHand(); } return; }
     if (H.deadline && Date.now() > H.deadline && isHuman(h.toAct)) { const s = h.toAct; H.deadline = 0; doAct(s, G.timeoutAction(st)); }
   }
   // ── 나갔다 들어오기: 누가 나가 있으면 게임 전체를 멈추고 최대 5분 기다림 ──
@@ -4651,6 +4677,7 @@ const OL = (() => {
         if (FR()) { v.hs = st.hs; v.ss = st.ss; v.empty = st.empty; }
         v.places = st.seats.map((x) => x.place || 0); v.log = h ? h.log : []; v.st0 = h ? h.startStacks : null;
         v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.gid = st.gid; v.kicked = st.kicked || [];
+        v.shownC = h && h.over && H.sc && H.sc.hand === st.handNo ? H.sc.shown : null;
         v.aiCards = h && h.over && !FR() ? h.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; // AI 패 보기용
         v.gw = gwOf(st); // 족보 맞히기: 폴드로 이긴 사람 패(판 끝난 뒤에만)
         v.aio = st.aioRec || null; v.emo = H.emo || null; v.chat = H.chat || null;
@@ -4780,7 +4807,7 @@ const OL = (() => {
   function viewNow() { // 내 눈에 보이는 상태
     if (O.isHost) {
       const st = H.st; if (!st) return null;
-      const v = G.publicView(st, HOST); if (FR()) { v.hs = st.hs; v.ss = st.ss; v.empty = st.empty; } v.aiCards = st.hand && st.hand.over && !FR() ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st); v.aio = st.aioRec || null; v.emo = H.emo || null; v.chat = H.chat || null;
+      const v = G.publicView(st, HOST); if (FR()) { v.hs = st.hs; v.ss = st.ss; v.empty = st.empty; } v.shownC = st.hand && st.hand.over && H.sc && H.sc.hand === st.handNo ? H.sc.shown : null; v.aiCards = st.hand && st.hand.over && !FR() ? st.hand.players.map((q, i) => (q && i !== HOST && i !== GUEST ? q.cards : null)) : null; v.handNo = st.handNo; v.last = H.last; v.deadline = H.deadline; v.thinking = H.thinking; v.nextAt = H.nextAt; v.gw = gwOf(st); v.aio = st.aioRec || null; v.emo = H.emo || null; v.chat = H.chat || null;
       v.legal = !st.hand.over && st.hand.toAct === HOST ? G.legalActions(st) : null; v.places = st.seats.map((x) => x.place || 0); v.log = st.hand.log; v.pause = H.pause; v.gone = guestGone(); v.rb = st.rebuys || []; v.rbPend = st.rbPend || []; v.rbWait = H.rbWaitUntil || 0; v.kicked = st.kicked || [];
       return v;
     }
@@ -4813,6 +4840,7 @@ const OL = (() => {
       <label class="tg">게임 중에도 내 승률 보기 <input type="checkbox" id="oeqt" ${O.set.eq ? 'checked' : ''}></label>
       <label class="tg">내 시작 패가 169개 중 몇 등인지 보기 <input type="checkbox" id="orkt" ${O.set.rk !== false ? 'checked' : ''}></label>
       <label class="tg">족보 맞히기 모드 (내가 폴드·탈락한 판에서 족보 맞히기 · 조금 느려져요) <input type="checkbox" id="ogqt" ${O.set.gq ? 'checked' : ''}></label>
+      <label class="tg">패 공개 모드 (판이 끝나면 3초 동안 내 패를 보여 줄지 골라요 · AI도 가끔 보여 줘요) <input type="checkbox" id="osct" ${O.set.sc ? 'checked' : ''}></label>
       ${HABIT.on(O.set.lv) && !O.set.fr && O.set.np !== 2 ? HABIT.box('data-oa') : ''}
       <button class="btn raise" data-oa="create">방 만들기</button>
       <h2 style="margin-top:8px">코드로 들어가기 (친구)</h2>
@@ -4851,13 +4879,22 @@ const OL = (() => {
     const h = v.hand, o = M === HOST ? GUEST : HOST, op = h.players[o] || {}, turn = !h.over && h.toAct === o;
     const ob = h.over ? 0 : op.bet || 0, mb = h.over ? 0 : (h.players[M] || {}).bet || 0;
     const pot = h.players.reduce((a, p) => a + (p ? p.committed : 0), 0) - ob - mb;
-    const status = turn ? tl(secs) : esc((v.last && v.last[o]) || (op.folded ? '폴드' : ''));
-    const gs = gShow(o), hole = gHide(o) ? '<div class="card back"></div><div class="card back"></div>' : gs && !op.cards ? gs.map((c) => card(c, 'peek')).join('') : op.cards ? op.cards.map((c) => card(c, winSeats.includes(o) ? 'win' : '')).join('') : op.folded ? '' : '<div class="card back"></div><div class="card back"></div>'; // (여기서 back()은 온라인 '돌아오기' 함수라 쓰면 안 됨)
+    const sco = v.shownC && v.shownC[o] && !op.cards ? v.shownC[o] : null;
+    const status = turn ? tl(secs) : sco ? '패 공개' : esc((v.last && v.last[o]) || (op.folded ? '폴드' : ''));
+    const gs = gShow(o), hole = gHide(o) ? '<div class="card back"></div><div class="card back"></div>' : gs && !op.cards ? gs.map((c) => card(c, 'peek')).join('') : sco ? sco.map((c) => card(c, 'scv')).join('') : op.cards ? op.cards.map((c) => card(c, winSeats.includes(o) ? 'win' : '')).join('') : op.folded ? '' : '<div class="card back"></div><div class="card back"></div>'; // (여기서 back()은 온라인 '돌아오기' 함수라 쓰면 안 됨)
     return `<div class="table ${roOn ? 'ro' + FX.firstIn(ro) : ''}"><div class="felt"></div><div class="logo">홀덤의 신</div>${FX.bar(ro, M, who)}
       <div class="seat opp ${turn ? 'turn' : ''}"><div class="ava">${esc(who(o)).slice(0, 2)}</div><div><div class="nm">${esc(who(o))}</div><div class="stk">${n(FX.stackShown(ro, h, o, v.seats[o].stack))}</div><div class="bubble">${status}</div></div></div>
       <div class="hole">${hole}</div><div class="dbtn" style="${v.button === o ? 'top:10px;right:22%' : 'bottom:6px;right:22%'}">D</div>
       <div class="mid">${ob ? `<div class="chip">${chipPile(ob)}${n(ob)}</div>` : '<div class="chip" style="visibility:hidden">0</div>'}<div class="pot">${chipPile(pot, 10)}팟 <b>${n(pot)}</b></div>
       <div class="board">${[0, 1, 2, 3, 4].map((i) => (bd[i] !== undefined ? (roOn && i === 4 && ro.sq ? card(bd[i], 'sq').replace('<div class', '<div ' + FX.sqDelay(ro) + ' class') : card(bd[i])) : '<div class="card slot"></div>')).join('')}</div>${mb ? `<div class="chip">${chipPile(mb)}${n(mb)}</div>` : ''}</div></div>`;
+  }
+  function scAsk(v, h, M) { // 패 공개 모드: 내 패를 보여 줄지 3초 동안 물어봄
+    if (!O.set.sc || O.scFor === v.handNo || !h.players[M] || !h.players[M].cards || (v.seats[M] && v.seats[M].out && !h.players[M])) return '';
+    const open = h.result && h.result.showdown && h.result.hands.some((x) => x.seat === M); if (open) return '';
+    if (v.shownC && v.shownC[M]) return '<div class="note">내 패를 공개했어요</div>';
+    if (!O.scAt || O.scAtH !== v.handNo) { O.scAt = Date.now(); O.scAtH = v.handNo; setTimeout(draw, SC_MS + 100); }
+    const left = SC_MS - (Date.now() - O.scAt); if (left <= 0) return '';
+    return `<div class="scask"><b>내 패를 보여 줄까요?</b><div class="row"><button class="pill" data-oa="scno">안 보여주기</button><button class="pill on" data-oa="scyes">👀 보여주기</button></div><div class="scbar"><i style="animation-duration:${left}ms"></i></div></div>`;
   }
   function renderGame(v) {
     const h = v.hand, M = me(), L = v.legal;
@@ -4886,10 +4923,10 @@ const OL = (() => {
       if (FR() && (v.empty || [])[i]) return `<div class="mseat dim" data-seat="${i}" style="${POS[(i - M + NP) % NP]}"><div class="mnm">빈자리</div><div class="mstk">&nbsp;</div></div>`;
       const k = (i - M + NP) % NP, p = h.players[i], fold = p && p.folded, out = sv.out && !roOn; // 런아웃 중엔 탈락을 아직 안 보여 줌
       const pk = h.over && !roOn && O.peekFor === v.handNo && (O.peekUntil || 0) > Date.now() && v.aiCards && v.aiCards[i] && !p.cards ? v.aiCards[i] : null;
-      const gs = gShow(i);
-      const cards = !p ? '' : gHide(i) ? (fold ? '' : '<div class="card back mini2"></div><div class="card back mini2"></div>') : gs && !p.cards ? gs.map((c) => card(c, 'mini2 peek')).join('') : pk ? pk.map((c) => card(c, 'mini2 peek')).join('') : fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
+      const gs = gShow(i), sc = v.shownC;
+      const cards = !p ? '' : gHide(i) ? (fold ? '' : '<div class="card back mini2"></div><div class="card back mini2"></div>') : gs && !p.cards ? gs.map((c) => card(c, 'mini2 peek')).join('') : pk ? pk.map((c) => card(c, 'mini2 peek')).join('') : sc && sc[i] && !p.cards ? sc[i].map((c) => card(c, 'mini2 scv')).join('') : fold ? '' : p.cards ? p.cards.map((c) => card(c, 'mini2' + (winSeats.includes(i) ? ' win' : ''))).join('') : '<div class="card back mini2"></div><div class="card back mini2"></div>';
       const turn = !h.over && h.toAct === i;
-      const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? tl(secs) : '생각 중…') : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
+      const status = turn ? (v.pause ? '멈춤' : isHumanSeat(i) ? tl(secs) : '생각 중…') : sc && sc[i] ? '패 공개' : esc((v.last && v.last[i]) || (fold ? '폴드' : ''));
       return `<div class="mseat ${NP === 10 ? 'ten' : ''} ${turn ? 'turn' : ''} ${out || fold ? 'dim' : ''}" data-seat="${i}" style="${NP === 10 ? pos10(k) : POS[k]}">
         <div class="mnm">${who(i)}${v.button === i ? ' <span class="dmini">D</span>' : ''}</div><div class="mstk">${out ? (v.places[i] ? v.places[i] + '등' : '탈락') : n(FX.stackShown(ro, h, i, sv.stack))}</div>
         <div class="mcards">${cards}</div>${gqA ? '' : FX.seatEq(ro, i, M)}<div class="bubble">${status}${p && p.bet && !h.over ? ' · ' + chipPile(p.bet, 6) + n(p.bet) : ''}</div></div>`;
@@ -4914,7 +4951,7 @@ const OL = (() => {
       if (h.over && gqA) { const x = gq.list[gq.i];
         return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:16px;color:var(--ink)"><b>${who(x.seat)}의 족보는?</b>${gq.list.length > 1 ? ` (${gq.i + 1}/${gq.list.length})` : ''}</div><div class="note gql">${actLine(v.log || h.log, x.seat)}</div>
           <div class="gqo">${gq.opts.map((k) => `<button class="pill" data-ogq="${k}">${GQN[k]}</button>`).join('')}</div><div class="note" style="font-size:12px">바닥에서 나올 수 없는 족보는 뺐어요</div><div class="row"><button class="pill" data-oa="ogqskip">건너뛰기</button></div>`; }
-      if (h.over) return `${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${v.aiCards && v.aiCards.some((x) => x) ? `<div class="row"><button class="pill pkb" data-oa="peek">${O.peekFor === v.handNo && peekLeft(O.peekUntil || 0) ? `AI 패 ${peekLeft(O.peekUntil)}초` : 'AI 패 보기'}</button></div>` : ''}${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
+      if (h.over) return `${scAsk(v, h, M)}${fb ? `<div class="note">${fb}</div>` : ''}<div class="note" style="font-size:14px;color:var(--ink)">${esc(msg)}</div>${v.aiCards && v.aiCards.some((x) => x) ? `<div class="row"><button class="pill pkb" data-oa="peek">${O.peekFor === v.handNo && peekLeft(O.peekUntil || 0) ? `AI 패 ${peekLeft(O.peekUntil)}초` : 'AI 패 보기'}</button></div>` : ''}${rbRow || `<div class="note">${v.nextAt ? '곧 다음 핸드가 시작돼요' : v.rbWait ? '리바인할지 기다리는 중이에요' : ''}</div>`}`;
       if (v.seats[M].out) return (rbRow || `<div class="note">탈락했어요 (${v.places[M]}등) · 끝날 때까지 구경해요</div>`) + '<div class="row"><button class="pill" data-oa="review">내 복기 보기</button><button class="pill" data-oa="analysis">전체 분석</button></div>';
       if (!L) return AIO() ? '<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn raise" disabled>올인</button></div>' : `<div class="row"><button class="btn fold" disabled>폴드</button><button class="btn call" disabled>체크</button><button class="btn raise" disabled>레이즈</button></div>`;
       if (AIO()) return `<div class="row"><button class="btn fold" data-oa="fold">폴드</button>${L.canRaise ? `<button class="btn raise" data-oa="aioall">올인 ${n(L.maxRaiseTo)}</button>` : `<button class="btn call" data-oa="call">${L.canCheck ? '체크' : '콜 ' + n(L.toCall)}</button>`}</div>`;
@@ -5077,6 +5114,7 @@ const OL = (() => {
     if (oeq) oeq.onchange = () => { O.set.eq = oeq.checked; };
     if (ork) ork.onchange = () => { O.set.rk = ork.checked; };
     const ogq = root.querySelector('#ogqt'); if (ogq) ogq.onchange = () => { O.set.gq = ogq.checked; };
+    const osc = root.querySelector('#osct'); if (osc) osc.onchange = () => { O.set.sc = osc.checked; };
     root.querySelectorAll('[data-oto]').forEach((b) => (b.onclick = () => { O.raise.hist = O.raise.hist || []; O.raise.hist.push(O.raise.to); O.raise.to = +b.dataset.oto; O.raise.msg = null; draw(); }));
     root.querySelectorAll('[data-obp]').forEach((b) => (b.onclick = () => { if (!L || !O.raise) return; betApply(O.raise, L, v.hand, b.dataset.obp); draw(); }));
     root.querySelectorAll('[data-a=rclose]').forEach((b) => (b.onclick = () => { O.rankOpen = false; rkClosed(); draw(); }));
@@ -5106,6 +5144,7 @@ const OL = (() => {
         if (O.isHost) { H.mpHost = on; updatePause(); draw(); } else { O.mpWant = on; ref(reqP()).update({ mpause: on }).catch(() => {}); draw(); } }
       else if (a === 'leaveask') { O.leaveAsk = true; draw(); }
       else if (a === 'leaveno') { O.leaveAsk = false; draw(); }
+      else if (a === 'scyes' || a === 'scno') { const v = viewNow(); if (v) { O.scFor = v.handNo; const y = a === 'scyes'; if (O.isHost) scDecide(HOST, y, v.handNo); else ref(reqP()).update({ show: { h: v.handNo, y } }).catch(() => {}); } draw(); }
       else if (a === 'ogqskip') { const q = O.gq; if (q) { q.list.forEach((x) => { if (x.ans === -1) x.ans = -2; }); q.i = q.list.length; gqDone(q); } draw(); }
       else if (a === 'endnow') { O.leaveAsk = false; O.raise = null; if (O.isHost) endNow(); else ref(reqP()).update({ endnow: Gs.view && Gs.view.gid }).catch(() => {}); draw(); }
       else if (a === 'leaveyes') { O.leaveAsk = false; O.raise = null; O.left = true;
